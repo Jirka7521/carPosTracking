@@ -9,7 +9,7 @@ services:
     # new OpenSSL hostname verification does not apply; the config, ACL and
     # password files are regular copies made by the entrypoint, never symlinks, so
     # the 2.1 symlink refusal needs no MOSQUITTO_UNSAFE_ALLOW_SYMLINKS.
-    image: eclipse-mosquitto:2.1.2-alpine@sha256:75d6662dee52c947dc9dd9c29f1d8d7ffef78ddaf38001caa09755681e8bbc98
+    image: eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     container_name: carpos-mosquitto
     restart: unless-stopped
     # Bounded logs. The default json-file driver never rotates, and these logs
@@ -111,7 +111,7 @@ services:
     # /mqttBroker to a WebSocket connection against the broker's 9001 listener.
     # 1.30 is the stable branch; 1.27 (mainline) has been end of life since
     # 2025-06 and gets no security fixes.
-    image: nginx:1.31-alpine@sha256:785835ea65db4bba6f021acc0f3be91b0fef76a53fe41f8588c6698d2aed0606
+    image: nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
     container_name: carpos-mqtt-nginx
     restart: unless-stopped
     # Bounded logs. The default json-file driver never rotates, and these logs
