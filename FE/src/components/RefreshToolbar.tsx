@@ -55,7 +55,12 @@ export function RefreshToolbar({
         </span>
       </label>
 
-      {/* Manual refresh */}
+      {/* Manual refresh.
+          Each label sits in its own <span>, never as bare text: browser page
+          translation (Edge / Chrome) swaps text nodes for its own elements, and
+          React removing a text node that is no longer there throws — which
+          blanked the whole app the moment a load finished. See README
+          "Browser page translation". */}
       <button
         type="button"
         className="btn btn-secondary"
@@ -66,10 +71,10 @@ export function RefreshToolbar({
         {isLoading ? (
           <>
             <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />
-            {loadingLabel ?? t('states.loading')}
+            <span>{loadingLabel ?? t('states.loading')}</span>
           </>
         ) : (
-          refreshLabel ?? t('refresh.now')
+          <span>{refreshLabel ?? t('refresh.now')}</span>
         )}
       </button>
     </>
