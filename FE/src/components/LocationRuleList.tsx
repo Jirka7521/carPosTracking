@@ -79,10 +79,12 @@ export function LocationRuleList({
               {showJourney ? (
                 <span className="location-rule-journey">
                   {'→ '}
+                  {/* The text branch is a <span> so the swap is element for
+                      element (FE README, "Browser page translation"). */}
                   {rule.journeyId !== null && tree.byId.has(rule.journeyId) ? (
                     <Link to={linkFor(rule.journeyId)}>🧭 {journeyPathLabel(tree, rule.journeyId)}</Link>
                   ) : (
-                    t('locationRule.journeyDeleted')
+                    <span>{t('locationRule.journeyDeleted')}</span>
                   )}
                 </span>
               ) : null}

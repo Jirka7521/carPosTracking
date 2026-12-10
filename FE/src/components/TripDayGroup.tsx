@@ -35,7 +35,10 @@ export function TripDayGroup({ day, children }: TripDayGroupProps) {
         <h4 className="trip-day-date">{formatWeekdayDate(day.date)}</h4>
         <span className="trip-day-totals">
           {totals}
-          {day.hasPending ? ' …' : ''}
+          {/* An element, not bare text that comes and goes: browser page
+              translation breaks React's text-node bookkeeping (FE README,
+              "Browser page translation"). */}
+          {day.hasPending ? <span> …</span> : null}
         </span>
       </header>
       <ul className="trip-day-list">{children}</ul>

@@ -289,14 +289,16 @@ export function DeviceChartsTab() {
 
           <p className="hint" style={{ marginTop: 10 }}>
             {t('device:charts.axisNote')}
+            {/* A <span>, not a fragment of bare text: see FE README, "Browser
+                page translation". */}
             {plotRows.length < rows.length ? (
-              <>
+              <span>
                 {' '}
                 {t('device:charts.decimated', {
                   drawn: formatInteger(plotRows.length),
                   total: formatInteger(rows.length),
                 })}
-              </>
+              </span>
             ) : null}
           </p>
         </>

@@ -176,6 +176,24 @@ Because those call sites read `t(SOME_TABLE[key])`, a source scan cannot see the
 
 The extractor resolves rather more than that suggests — it follows a `.map()` over an `as const` array declared in the same file — but not a table reaching a component through a **prop**. The privacy policy was written that way first, and the result was not a silent deletion but a junk `…` key appearing in `legal.json` on every run. Hence [`PrivacyPage`](src/pages/PrivacyPage.tsx) and [`TermsPage`](src/pages/TermsPage.tsx) spell every `t('…')` key out as a literal. It is repetitive, and for two documents that are read as legal statements it is the right trade: both the extractor and `tsc -b` check every key, and neither page needs a `preservePatterns` entry.
 
+### Browser page translation
+
+Readers are free to run the browser's own translator (Edge, Chrome) over the dashboard, and that used to blank it: the device page rendered, then went white a second later with `NotFoundError: Failed to execute 'removeChild' on 'Node'` in the console. The translator replaces the page's text nodes with `<font>` elements of its own. React still holds the originals, and the moment it tries to **remove** one, or **insert** something before one, the node is no longer where React left it and the browser throws.
+
+So the rule is: **text that appears, disappears or swaps with an element goes in its own element** — usually a plain `<span>`.
+
+```tsx
+// Breaks under translation — the ' …' text node is created and removed
+{totals}{day.hasPending ? ' …' : ''}
+
+// Safe — React adds and removes a <span>, which the translator leaves alone
+{totals}{day.hasPending ? <span> …</span> : null}
+```
+
+What is already safe and needs no wrapper: a string (or a string ternary) that is the *only* child of its element, because React sets `textContent`; text whose value changes but which never comes or goes; and an element added *after* the last piece of text. Text that merely changes value in place cannot crash, though the translator will keep showing the old translation until it is switched off and on.
+
+A spot that slips through no longer blanks the app. [`AppErrorBoundary`](src/components/AppErrorBoundary.tsx), around everything in [`App.tsx`](src/App.tsx), catches any render error and shows [`AppErrorFallback`](src/components/AppErrorFallback.tsx) — a translated "this page could not be shown" with **Reload page** and **Back to devices**, and a hint that page translation can cause it. Navigating to another path clears it. The error itself goes to the browser console only; nothing is sent anywhere. When you see that message, look in the console for the `NotFoundError` and wrap the text it points at.
+
 ---
 
 ## Available Scripts
@@ -218,6 +236,8 @@ FE/
 │   │   └── locales/<lang>/*.json  One file per namespace; adding a language is adding a folder
 │   ├── components/                Reusable UI components (one file per component)
 │   │   ├── AppLayout.tsx          Sticky navigation bar shell
+│   │   ├── AppErrorBoundary.tsx   Catches render errors so the app never goes blank — see "Browser page translation"
+│   │   ├── AppErrorFallback.tsx   Its translated "reload / back to devices" message
 │   │   ├── LanguageMenu.tsx       The 🌐 language picker — header, plus the login and register pages
 │   │   ├── SessionLoading.tsx     Spinner shown while the session probe runs
 │   │   ├── DeviceMap.tsx          Google Maps component: the track as a line, one pin on the latest position

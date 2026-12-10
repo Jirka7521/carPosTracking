@@ -321,7 +321,9 @@ export function ProvisioningPanel({ provisioning, title, onAckKeyActivated }: Pr
               </p>
               <ol>
                 <li>
-                  {isFileSaved ? '✓ ' : ''}
+                  {/* An element, not bare text that comes and goes — see FE
+                      README, "Browser page translation". */}
+                  {isFileSaved ? <span>✓ </span> : null}
                   <Trans i18nKey="ackKey.stepSave" ns="settings" components={{ code: <code /> }} />
                 </li>
                 <li>{t('settings:ackKey.stepActivate')}</li>

@@ -78,9 +78,10 @@ export function ErasePositionHistory({ deviceId, onErased }: ErasePositionHistor
         <p className="form-message form-message--success" role="status">
           {t('device:erasePositions.done', { count: erasedCount })}
           {/* Only when there were any: firmware without status messages has no
-              connection history, and "0 events erased" would only puzzle. */}
+              connection history, and "0 events erased" would only puzzle.
+              A <span>, not bare text: see FE README, "Browser page translation". */}
           {erasedEventCount > 0
-            ? ` ${t('device:erasePositions.eventsDone', { count: erasedEventCount })}`
+            ? <span> {t('device:erasePositions.eventsDone', { count: erasedEventCount })}</span>
             : null}
         </p>
       ) : null}

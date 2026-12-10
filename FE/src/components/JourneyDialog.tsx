@@ -361,10 +361,12 @@ export function JourneyDialog({ deviceId, tree, mode, rules, onSaved, onCancel }
                           count: currentPreview.summary.tripCount,
                           value: formatInteger(currentPreview.summary.tripCount),
                         })}
+                        {/* A <span>, not bare text that comes and goes: see FE
+                            README, "Browser page translation". */}
                         {currentPreview.summary.distanceMeters !== null
                           && currentPreview.summary.tripCount > 0
-                          ? ` · ${formatDistance(currentPreview.summary.distanceMeters)}`
-                          : ''}
+                          ? <span> · {formatDistance(currentPreview.summary.distanceMeters)}</span>
+                          : null}
                       </strong>
                       {pinnedElsewhere > 0 ? (
                         <label className="checkbox-field">

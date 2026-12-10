@@ -75,6 +75,13 @@
   "durationField": {
     "unitFor": "Jednotka pro „{{label}}“"
   },
+  "errorBoundary": {
+    "body": "Něco se pokazilo a tato stránka přestala fungovat. Obvykle pomůže stránku znovu načíst.",
+    "home": "Zpět na zařízení",
+    "reload": "Načíst znovu",
+    "title": "Tuto stránku nelze zobrazit",
+    "translationHint": "Příčinou může být překlad stránky v prohlížeči. Pokud se to opakuje, vypněte pro tento web překlad."
+  },
   "fields": {
     "email": "E-mail",
     "firstName": "Jméno",

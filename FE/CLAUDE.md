@@ -88,6 +88,10 @@ src/
   in a cookie (`utils/mapsConsent.ts`); bump `MAPS_CONSENT_VERSION` when the prompt's
   wording changes. A new external host must also be allowed by the CSP in
   [nginx-security-headers.conf](nginx-security-headers.conf).
+- **Browser page translation:** text that can appear, disappear or swap with an element
+  goes in its own `<span>`, never as bare text beside siblings — the translator replaces
+  text nodes and React then throws `NotFoundError` on removeChild/insertBefore. See the
+  README, "Browser page translation".
 - API error `detail` text is English; translated messages come from the error `code` via
   `utils/errors.ts` and `errors.json`.
 - `dist/` and `node_modules/` are generated — never edit them.

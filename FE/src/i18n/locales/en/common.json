@@ -61,6 +61,13 @@
   "durationField": {
     "unitFor": "Unit for {{label}}"
   },
+  "errorBoundary": {
+    "body": "Something went wrong and this page stopped working. Reloading the page usually fixes it.",
+    "home": "Back to devices",
+    "reload": "Reload page",
+    "title": "This page could not be shown",
+    "translationHint": "Your browser's page translation can cause this. If it keeps happening, turn translation off for this site."
+  },
   "fields": {
     "email": "Email",
     "firstName": "First name",
