@@ -192,6 +192,8 @@ So the rule is: **text that appears, disappears or swaps with an element goes in
 
 What is already safe and needs no wrapper: a string (or a string ternary) that is the *only* child of its element, because React sets `textContent`; text whose value changes but which never comes or goes; and an element added *after* the last piece of text. Text that merely changes value in place cannot crash, though the translator will keep showing the old translation until it is switched off and on.
 
+A spot that slips through no longer blanks the app. [`AppErrorBoundary`](src/components/AppErrorBoundary.tsx), around everything in [`App.tsx`](src/App.tsx), catches any render error and shows [`AppErrorFallback`](src/components/AppErrorFallback.tsx) — a translated "this page could not be shown" with **Reload page** and **Back to devices**, and a hint that page translation can cause it. Navigating to another path clears it. The error itself goes to the browser console only; nothing is sent anywhere. When you see that message, look in the console for the `NotFoundError` and wrap the text it points at.
+
 ---
 
 ## Available Scripts
@@ -234,6 +236,8 @@ FE/
 │   │   └── locales/<lang>/*.json  One file per namespace; adding a language is adding a folder
 │   ├── components/                Reusable UI components (one file per component)
 │   │   ├── AppLayout.tsx          Sticky navigation bar shell
+│   │   ├── AppErrorBoundary.tsx   Catches render errors so the app never goes blank — see "Browser page translation"
+│   │   ├── AppErrorFallback.tsx   Its translated "reload / back to devices" message
 │   │   ├── LanguageMenu.tsx       The 🌐 language picker — header, plus the login and register pages
 │   │   ├── SessionLoading.tsx     Spinner shown while the session probe runs
 │   │   ├── DeviceMap.tsx          Google Maps component: the track as a line, one pin on the latest position

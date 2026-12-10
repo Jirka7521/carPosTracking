@@ -26,13 +26,14 @@
 // ============================================================
 
 import { useEffect } from 'react'
-import { Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { I18nextProvider, useTranslation } from 'react-i18next'
 import './App.css'
 import i18n from './i18n'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/useAuth'
 import { RequireAuth } from './auth/RequireAuth'
+import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { AppLayout } from './components/AppLayout'
 import { ExpertOnly } from './components/ExpertOnly'
 import { SessionLoading } from './components/SessionLoading'
@@ -209,19 +210,29 @@ function AppChrome() {
 }
 
 function App() {
+  // The boundary below clears a caught error when the path changes.
+  const { pathname } = useLocation()
+
   return (
     // I18nextProvider is what useTranslation() reads the instance from. It sits
     // outside AuthProvider because the auth layer's own messages need it too.
     <I18nextProvider i18n={i18n}>
-      {/* AuthProvider stores the current user profile and exposes
-          login / register / logout helpers to all descendant components. */}
-      <AuthProvider>
-        {/* UiModeProvider holds the Normal / Expert choice the account menu
-            switches and the device pages read. */}
-        <UiModeProvider>
-          <AppChrome />
-        </UiModeProvider>
-      </AuthProvider>
+      {/* A render error anywhere below shows a translated "reload / back to
+          devices" message instead of a blank page. Inside I18nextProvider so
+          that message is translated; outside AuthProvider so it also covers
+          the session and mode layers. BrowserRouter is in main.tsx, above
+          this, so the fallback's link and useLocation() work. */}
+      <AppErrorBoundary resetKey={pathname}>
+        {/* AuthProvider stores the current user profile and exposes
+            login / register / logout helpers to all descendant components. */}
+        <AuthProvider>
+          {/* UiModeProvider holds the Normal / Expert choice the account menu
+              switches and the device pages read. */}
+          <UiModeProvider>
+            <AppChrome />
+          </UiModeProvider>
+        </AuthProvider>
+      </AppErrorBoundary>
     </I18nextProvider>
   )
 }
