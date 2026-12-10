@@ -410,7 +410,9 @@ export function DeviceTripDetailTab() {
       <header className="trip-detail-head">
         <div className="trip-detail-heading">
           <h3 className="trip-detail-title">
-            {start === null ? '' : `${formatWeekdayDate(start)} · `}
+            {/* A <span>, not bare text that comes and goes: see FE README,
+                "Browser page translation". */}
+            {start === null ? null : <span>{`${formatWeekdayDate(start)} · `}</span>}
             {describeTripTimes(shownTrip)}
             {shownTrip.inProgress ? (
               <span className="trip-badge trip-badge--live">{t('trips:row.inProgress')}</span>
@@ -442,8 +444,10 @@ export function DeviceTripDetailTab() {
       <div className="trip-detail-journey">
         <span className="trip-detail-journey-name">
           <span aria-hidden="true">🧭 </span>
+          {/* The text branch is a <span> so moving the trip swaps element for
+              element (FE README, "Browser page translation"). */}
           {journeyId === null ? (
-            t('trips:detail.notInJourney')
+            <span>{t('trips:detail.notInJourney')}</span>
           ) : (
             <Link to={{ pathname: '..', search: `?journey=${encodeURIComponent(journeyId)}` }} relative="path">
               {journeyLabel ?? '…'}

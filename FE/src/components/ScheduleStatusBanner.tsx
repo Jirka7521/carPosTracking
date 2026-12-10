@@ -68,24 +68,29 @@ export function ScheduleStatusBanner({
         ) : null}
       </div>
 
+      {/* Both branches are wrapped in a <span> so switching between them swaps
+          elements, not bare text nodes, which browser page translation would
+          have replaced (FE README, "Browser page translation"). */}
       <p className="schedule-status-next">
         {next === null || status.nextProfileName === null ? (
           // A schedule that resolves the same way all week. Saying so is better
           // than an empty space the reader reads as "still loading".
-          <>{t('status.neverSwitches')}</>
+          <span>{t('status.neverSwitches')}</span>
         ) : (
           // <Trans> because the two emphasised values sit inside one sentence
           // whose word order differs between languages.
-          <Trans
-            i18nKey="status.switchesTo"
-            ns="schedule"
-            values={{
-              profile: status.nextProfileName,
-              when: formatLocalDayTime(next),
-              until: describeTimeUntil(next),
-            }}
-            components={{ strong: <strong />, quiet: <span className="hint" /> }}
-          />
+          <span>
+            <Trans
+              i18nKey="status.switchesTo"
+              ns="schedule"
+              values={{
+                profile: status.nextProfileName,
+                when: formatLocalDayTime(next),
+                until: describeTimeUntil(next),
+              }}
+              components={{ strong: <strong />, quiet: <span className="hint" /> }}
+            />
+          </span>
         )}
       </p>
 
@@ -136,8 +141,9 @@ function DeviceReport({ status }: { status: DeviceScheduleStatusDto }) {
         values={{ profile: status.reportedProfileName, when: formatLocalDayTime(reportedAt) }}
         components={{ strong: <strong /> }}
       />
-      {isBehind ? <> {t('status.deviceBehind')}</> : null}
-      {!isBehind && status.isDeviceInStep === false ? <> {t('status.deviceAdrift')}</> : null}
+      {/* <span>, not bare text: see FE README, "Browser page translation". */}
+      {isBehind ? <span> {t('status.deviceBehind')}</span> : null}
+      {!isBehind && status.isDeviceInStep === false ? <span> {t('status.deviceAdrift')}</span> : null}
     </p>
   )
 }
@@ -162,20 +168,23 @@ function OverrideBanner({
         <span className="schedule-status-profile">{t('override.manual')}</span>
       </div>
 
+      {/* Both branches in a <span>, as in the status banner above. */}
       <p className="schedule-status-next">
         {until === null ? (
-          <>{t('override.resumesNextSwitch')}</>
+          <span>{t('override.resumesNextSwitch')}</span>
         ) : (
-          <Trans
-            i18nKey="override.returnsAt"
-            ns="schedule"
-            values={{
-              profile: override.resumingProfileName ?? t('override.scheduledProfile'),
-              when: formatLocalDayTime(until),
-              until: describeTimeUntil(until),
-            }}
-            components={{ strong: <strong />, quiet: <span className="hint" /> }}
-          />
+          <span>
+            <Trans
+              i18nKey="override.returnsAt"
+              ns="schedule"
+              values={{
+                profile: override.resumingProfileName ?? t('override.scheduledProfile'),
+                when: formatLocalDayTime(until),
+                until: describeTimeUntil(until),
+              }}
+              components={{ strong: <strong />, quiet: <span className="hint" /> }}
+            />
+          </span>
         )}
       </p>
 

@@ -99,18 +99,22 @@ export function ConfigOverrideDialog({
           </p>
 
           <p className="modal-highlight">
+            {/* Both branches in a <span>: swapping bare text nodes breaks under
+                browser page translation (FE README, "Browser page translation"). */}
             {resumes === null ? (
-              <>{t('settings:override.resumesNextSwitch')}</>
+              <span>{t('settings:override.resumesNextSwitch')}</span>
             ) : (
-              <Trans
-                i18nKey="override.resumesAt"
-                ns="settings"
-                values={{
-                  when: formatDateTime(resumes),
-                  until: describeTimeUntil(resumes),
-                }}
-                components={{ strong: <strong />, quiet: <span className="hint" /> }}
-              />
+              <span>
+                <Trans
+                  i18nKey="override.resumesAt"
+                  ns="settings"
+                  values={{
+                    when: formatDateTime(resumes),
+                    until: describeTimeUntil(resumes),
+                  }}
+                  components={{ strong: <strong />, quiet: <span className="hint" /> }}
+                />
+              </span>
             )}
           </p>
 

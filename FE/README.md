@@ -176,6 +176,22 @@ Because those call sites read `t(SOME_TABLE[key])`, a source scan cannot see the
 
 The extractor resolves rather more than that suggests — it follows a `.map()` over an `as const` array declared in the same file — but not a table reaching a component through a **prop**. The privacy policy was written that way first, and the result was not a silent deletion but a junk `…` key appearing in `legal.json` on every run. Hence [`PrivacyPage`](src/pages/PrivacyPage.tsx) and [`TermsPage`](src/pages/TermsPage.tsx) spell every `t('…')` key out as a literal. It is repetitive, and for two documents that are read as legal statements it is the right trade: both the extractor and `tsc -b` check every key, and neither page needs a `preservePatterns` entry.
 
+### Browser page translation
+
+Readers are free to run the browser's own translator (Edge, Chrome) over the dashboard, and that used to blank it: the device page rendered, then went white a second later with `NotFoundError: Failed to execute 'removeChild' on 'Node'` in the console. The translator replaces the page's text nodes with `<font>` elements of its own. React still holds the originals, and the moment it tries to **remove** one, or **insert** something before one, the node is no longer where React left it and the browser throws.
+
+So the rule is: **text that appears, disappears or swaps with an element goes in its own element** — usually a plain `<span>`.
+
+```tsx
+// Breaks under translation — the ' …' text node is created and removed
+{totals}{day.hasPending ? ' …' : ''}
+
+// Safe — React adds and removes a <span>, which the translator leaves alone
+{totals}{day.hasPending ? <span> …</span> : null}
+```
+
+What is already safe and needs no wrapper: a string (or a string ternary) that is the *only* child of its element, because React sets `textContent`; text whose value changes but which never comes or goes; and an element added *after* the last piece of text. Text that merely changes value in place cannot crash, though the translator will keep showing the old translation until it is switched off and on.
+
 ---
 
 ## Available Scripts

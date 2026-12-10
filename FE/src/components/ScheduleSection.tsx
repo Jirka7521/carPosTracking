@@ -648,10 +648,13 @@ function ScheduleContent({
                           ) : null}
                         </div>
 
-                        {/* Priority only where it can be edited: Expert mode. */}
+                        {/* Priority only where it can be edited: Expert mode. A
+                            <span>, not a fragment of bare text, so browser page
+                            translation cannot break the toggle (FE README,
+                            "Browser page translation"). */}
                         <p className="schedule-card-summary">
                           {isExpert ? (
-                            <>{t('schedule:ruleList.prioritySummary', { priority: rule.priority })}{' '}· </>
+                            <span>{t('schedule:ruleList.prioritySummary', { priority: rule.priority })}{' '}· </span>
                           ) : null}
                           {describeDuration(rule.durationMinutes)}
                         </p>

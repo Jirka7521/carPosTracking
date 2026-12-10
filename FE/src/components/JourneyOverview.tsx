@@ -146,16 +146,18 @@ export function JourneyOverview({
         ) : null}
       </div>
 
+      {/* Both branches in a <span>: swapping bare text nodes breaks under
+          browser page translation (FE README, "Browser page translation"). */}
       <p className="journey-overview-range">
         {rangeFrom !== null && rangeLastDay !== null ? (
-          <>
+          <span>
             <span aria-hidden="true">📅 </span>
             <strong>{t('journey.range', { from: formatDate(rangeFrom), to: formatDate(rangeLastDay) })}</strong>
             {' · '}
             {t('journey.rangeNote')}
-          </>
+          </span>
         ) : (
-          t('journey.noRange')
+          <span>{t('journey.noRange')}</span>
         )}
       </p>
 
