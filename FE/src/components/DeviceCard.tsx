@@ -20,6 +20,7 @@ import { BatteryBadge } from './BatteryBadge'
 import { AccessCountBadge } from './AccessCountBadge'
 import { DeviceLinkBadge } from './DeviceLinkBadge'
 import { DeviceAddress } from './DeviceAddress'
+import { BluetoothAlertNotice } from './BluetoothAlertNotice'
 import type { DeviceDto } from '../services/apiTypes'
 import { deviceLabel, hasDistinctLabel } from '../utils/devices'
 import { formatRelativeTime } from '../utils/dates'
@@ -48,7 +49,7 @@ export function DeviceCard({ device, showAddress }: DeviceCardProps) {
      */
     <Link
       to={`/device/${encodeURIComponent(device.deviceId)}/map`}
-      className="device-card"
+      className={`device-card${device.bluetoothAlert === null ? '' : ' device-card--alert'}`}
       aria-label={t('home:card.open', { label })}
     >
       {/* Display name + battery + status badge row */}
@@ -76,6 +77,10 @@ export function DeviceCard({ device, showAddress }: DeviceCardProps) {
           </span>
         </div>
       </div>
+
+      {/* The car moved with none of its known Bluetooth devices nearby. First,
+          because it is the one thing on a card that may need acting on now. */}
+      <BluetoothAlertNotice alert={device.bluetoothAlert} compact />
 
       {/* Show the MQTT device id as a subtitle when the label differs from it,
           so the underlying identifier is still visible. */}

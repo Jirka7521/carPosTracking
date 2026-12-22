@@ -1,7 +1,7 @@
 // ============================================================
 // DeviceSettingsTab — the "Settings" tab inside DevicePage.
 //
-// Eight permission-gated sections are shown conditionally. The Normal / Expert
+// Nine permission-gated sections are shown conditionally. The Normal / Expert
 // switch (uiMode/context.ts) hides three more on top of the permissions: 4 and 5
 // are Expert only, and section 3 is hidden in Normal mode while the schedule is
 // on — the schedule's profiles are then where settings are edited, and a manual
@@ -62,13 +62,18 @@
 //      After deletion the page shows a success banner and the device status
 //      is updated in the parent via reloadDevice().
 //
+//   9. Known Bluetooth devices  (always visible; shown between 3 and 4)
+//      The phones, watches and tags the tracker recognises, and adding another.
+//      Everybody with access reads the list; changing it needs
+//      canModifySettings. Owned by BluetoothSection.
+//
 // Permission model (backend-enforced; FE hides controls as a courtesy):
 //   canRead            — always true for anyone with an active grant
 //   canDelete          — may deactivate the device
 //   canShare           — may view AND edit the access roster; also implies canModifySettings
 //   canModifySettings  — may view the access roster but cannot modify it
 //
-// REFRESHING. Sections 1–3 are live: they run off DevicePage's shared timer
+// REFRESHING. Sections 1–3 and 9 are live: they run off DevicePage's shared timer
 // (30 s, with a "Refresh" button), so the device's battery, its last fix, which
 // profile the schedule currently has in force and — the one that actually
 // mattered — whether the tracker has PICKED UP the last settings change all
@@ -86,7 +91,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import { formatDate } from '../i18n/format'
+import { AccessRemoveDialog } from '../components/AccessRemoveDialog'
 import { BatteryBadge } from '../components/BatteryBadge'
+import { BluetoothSection } from '../components/BluetoothSection'
 import { DeviceConfigSection } from '../components/DeviceConfigSection'
 import { ErasePositionHistory } from '../components/ErasePositionHistory'
 import { FirmwareParameterTable } from '../components/FirmwareParameterTable'
@@ -159,6 +166,8 @@ export function DeviceSettingsTab() {
   const [savingUserId, setSavingUserId]       = useState<number | null>(null)
   const [accessError, setAccessError]         = useState<string>('')
   const [accessSuccess, setAccessSuccess]     = useState<string>('')
+  // The person whose access is about to be removed, while the dialog asks.
+  const [removingUser, setRemovingUser]       = useState<SharedUserData | null>(null)
 
   // ---- Firmware configuration state ----
   // Loaded on demand: it is rarely needed, and fetching it on every visit would
@@ -361,6 +370,7 @@ export function DeviceSettingsTab() {
             canShare:          grant.canShare,
             canModifySettings: grant.canModifySettings,
             isOwner:           grant.isOwner,
+            bluetoothDeviceCount: grant.bluetoothDeviceCount,
           }
         })
         .filter((row): row is SharedUserData => row !== null)
@@ -424,26 +434,47 @@ export function DeviceSettingsTab() {
     }
   }
 
-  // ---- Revoke access for an existing user ----
-  async function removeUserRow(row: SharedUserData): Promise<void> {
+  // ---- Ask before revoking somebody's access ----
+  // The roster is read once per visit, so the number of Bluetooth devices the
+  // person added is read again here: one they added since must not be kept
+  // without the question having been asked.
+  async function askRemoveUser(row: SharedUserData): Promise<void> {
     if (!canEditAccess) {
-      return
-    }
-    const confirmed = window.confirm(t('settings:sharing.confirmRemove', { email: row.userEmail }))
-    if (!confirmed) {
       return
     }
     setSavingUserId(row.userId)
     setAccessError('')
     setAccessSuccess('')
     try {
-      await revokeAccessGrant(row.accessId)
+      const grants: AccessDto[] = await fetchAccessGrantsForDevice(device.deviceId)
+      const current: AccessDto | undefined = grants.find((grant) => grant.id === row.accessId)
+      setRemovingUser({
+        ...row,
+        bluetoothDeviceCount: current?.bluetoothDeviceCount ?? row.bluetoothDeviceCount,
+      })
+    } catch (error) {
+      setAccessError(describeError(error, t('errors:loadAccessFailed')))
+    } finally {
+      setSavingUserId(null)
+    }
+  }
+
+  // ---- Revoke access for an existing user ----
+  async function removeUserRow(row: SharedUserData, removeBluetoothDevices: boolean): Promise<void> {
+    setSavingUserId(row.userId)
+    try {
+      await revokeAccessGrant(row.accessId, removeBluetoothDevices)
       await loadSharedUsers()
+      if (removeBluetoothDevices) {
+        // The device list above has just got shorter.
+        autoRefresh.refreshNow()
+      }
       setAccessSuccess(t('settings:sharing.removed', { email: row.userEmail }))
     } catch (error) {
       setAccessError(describeError(error, t('errors:removeAccessFailed')))
     } finally {
       setSavingUserId(null)
+      setRemovingUser(null)
     }
   }
 
@@ -675,6 +706,18 @@ export function DeviceSettingsTab() {
       ) : null}
 
       {/* ================================================================
+       * Section 9: Known Bluetooth devices — always visible; read-only without
+       * canModifySettings
+       * ================================================================ */}
+      <BluetoothSection
+        key={device.deviceId}
+        deviceId={device.deviceId}
+        canManage={perms.canModifySettings}
+        isActive={device.isActive}
+        refreshToken={autoRefresh.token}
+      />
+
+      {/* ================================================================
        * Section 4: Firmware configuration — visible if canModifySettings,
        * in Expert mode only
        * ================================================================ */}
@@ -779,7 +822,7 @@ export function DeviceSettingsTab() {
                       isSaving={savingUserId === row.userId}
                       onToggleFlag={(flag) => toggleFlag(row.userId, flag)}
                       onSave={() => void saveUserRow(row)}
-                      onRemove={() => void removeUserRow(row)}
+                      onRemove={() => void askRemoveUser(row)}
                     />
                   ))}
                 </div>
@@ -877,6 +920,15 @@ export function DeviceSettingsTab() {
             )}
           </div>
         </div>
+      ) : null}
+
+      {removingUser !== null ? (
+        <AccessRemoveDialog
+          user={removingUser}
+          isBusy={savingUserId === removingUser.userId}
+          onConfirm={(removeBluetoothDevices) => void removeUserRow(removingUser, removeBluetoothDevices)}
+          onCancel={() => setRemovingUser(null)}
+        />
       ) : null}
     </div>
   )

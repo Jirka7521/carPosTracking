@@ -1,7 +1,7 @@
 // ============================================================
 // DeviceTripDetailTab — one trip's page, at /device/:deviceId/trips/:tripId:
-// when it ran, its figures, its route on the map and every reading the tracker
-// took on the way, in the Charts tab's chart with the same ticked series.
+// when it ran, its figures, which known Bluetooth devices were in the car, its
+// route on the map and every reading the tracker took on the way, in the Charts tab's chart with the same ticked series.
 //
 // Three loads, each for its own reason:
 //   • the trip itself — its end and figures are computed by the server on
@@ -39,6 +39,7 @@ import { JourneyMoveDialog } from '../components/JourneyMoveDialog'
 import type { PickedPoint } from '../components/LocationPickerMap'
 import { TripCharts } from '../components/TripCharts'
 import { TripNameEditor } from '../components/TripNameEditor'
+import { TripPresence } from '../components/TripPresence'
 import { TripRouteMap } from '../components/TripRouteMap'
 import { TripStatTiles } from '../components/TripStatTiles'
 import { RANGE_FUTURE_HOURS, formatDateTimeLocal, parseApiTimestamp } from '../utils/dates'
@@ -567,6 +568,8 @@ export function DeviceTripDetailTab() {
       ) : null}
 
       <TripStatTiles trip={shownTrip} fixes={fixSummary} />
+
+      <TripPresence trip={shownTrip} />
 
       {positions !== null && positions.key === positionsKey && positions.reachedCap ? (
         <div className="banner banner--warning trips-banner" role="status">

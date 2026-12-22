@@ -42,6 +42,9 @@ const DEFAULT_VALUES: DeviceConfigValuesDto = {
   movingIntervalSeconds: 30,
   movingSleepBetween: false,
   movingFixTimeoutSeconds: 180,
+  bluetoothEnabled: true,
+  bluetoothIntervalSeconds: 600,
+  bluetoothSearchSeconds: 60,
 }
 
 export type ScheduleProfileEditorProps = {

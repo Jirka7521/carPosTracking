@@ -9,7 +9,9 @@
 //     broker);
 //   • a restart worth knowing about — a crash, a power loss, a cold power-on;
 //   • a wake from deep sleep — the regular timer, the accelerometer, the switch;
-//   • a step of motion wake — checking for movement, moving, parked, stopped.
+//   • a step of motion wake — checking for movement, moving, parked, stopped;
+//   • a search for the known Bluetooth devices, with whom it found, and every
+//     change somebody made to that list.
 // Rows are placed by when they HAPPENED (occurredAt): events the device kept on
 // its SD card while out of range arrive in a burst later, but slot in where
 // they belong.
@@ -55,6 +57,7 @@ import type { CsvDelimiter } from '../utils/csv'
 import { buildCsv, csvFileName } from '../utils/csv'
 import { datetimeLocalToIso, parseApiTimestamp } from '../utils/dates'
 import { describeSeconds } from '../utils/deviceConfig'
+import { SEARCH_TRIGGER_LABEL_KEYS } from '../utils/bluetooth'
 import { EVENT_REASON_LABEL_KEYS, EVENT_SEVERITY_LABEL_KEYS } from '../utils/deviceEvents'
 import { downloadTextFile } from '../utils/downloadTextFile'
 import { describeError } from '../utils/errors'
@@ -361,9 +364,27 @@ export function DeviceEventsTab() {
 
 // The secondary facts of one event, joined into one line: how long a sleep was
 // meant to last and when the device was due back, the battery it reported, and
-// an error's machine code. Absent facts are simply left out.
+// an error's machine code; for Bluetooth, whom a search found and what started
+// it, or which device somebody added, renamed or removed. Absent facts are simply
+// left out.
 function describeDetails(event: DeviceEventDto): string {
   const parts: string[] = []
+
+  if (event.foundDeviceNames.length > 0) {
+    parts.push(event.foundDeviceNames.join(', '))
+  }
+
+  if (event.subjectName !== null) {
+    parts.push(
+      event.previousName === null
+        ? event.subjectName
+        : i18n.t('device:events.detail.renamed', { from: event.previousName, to: event.subjectName }),
+    )
+  }
+
+  if (event.actorName !== null) {
+    parts.push(i18n.t('device:events.detail.actor', { name: event.actorName }))
+  }
 
   if (event.sleepSeconds !== null) {
     const occurredAt: Date | null = parseApiTimestamp(event.occurredAt)
@@ -388,7 +409,9 @@ function describeDetails(event: DeviceEventDto): string {
     )
   }
 
-  if (event.detail !== null) {
+  if (event.detail === 'accelerometer' || event.detail === 'interval') {
+    parts.push(i18n.t(SEARCH_TRIGGER_LABEL_KEYS[event.detail]))
+  } else if (event.detail !== null) {
     parts.push(i18n.t('device:events.detail.code', { code: event.detail }))
   }
 
@@ -416,6 +439,10 @@ const CSV_HEADERS: readonly string[] = [
   'charging',
   'sleepSeconds',
   'detail',
+  'foundDeviceNames',
+  'subjectName',
+  'previousName',
+  'actorName',
 ]
 
 // A timestamp cell: ISO-8601 UTC, or empty when there is none.
@@ -424,6 +451,13 @@ function csvTimestamp(value: string | null): string {
     return ''
   }
   return parseApiTimestamp(value)?.toISOString() ?? value
+}
+
+// Text a person typed. A spreadsheet runs a cell that starts with one of these
+// as a formula, and another user chose the name; a leading apostrophe makes it
+// text again.
+function csvText(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
 }
 
 // One event's cells, in CSV_HEADERS order.
@@ -437,7 +471,9 @@ function csvTimestamp(value: string | null): string {
 //
 // `detail` needs no escaping against a spreadsheet running it as a formula: the
 // API only stores a device's code when it matches ^[a-z0-9_]{1,32}$
-// (DeviceStatusValidator), so it can never start with "=", "+", "-" or "@".
+// (DeviceStatusValidator), so it can never start with "=", "+", "-" or "@". The
+// names in the last four columns are typed by people, so those go through
+// csvText.
 function eventToCsvRow(event: DeviceEventDto): string[] {
   return [
     csvTimestamp(event.occurredAt),
@@ -455,5 +491,9 @@ function eventToCsvRow(event: DeviceEventDto): string[] {
     event.batteryPct === null ? '' : String(event.batteryPct === 0),
     event.sleepSeconds === null ? '' : String(event.sleepSeconds),
     event.detail ?? '',
+    csvText(event.foundDeviceNames.join('; ')),
+    csvText(event.subjectName ?? ''),
+    csvText(event.previousName ?? ''),
+    csvText(event.actorName ?? ''),
   ]
 }

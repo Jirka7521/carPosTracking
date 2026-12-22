@@ -3,7 +3,7 @@
 // and the Events tab.
 //
 // The API stores what happened (an offline reason, a restart, a wake, a motion
-// step) and how much it matters (the severity). Two things are left to the
+// step, a Bluetooth search or a change to the known devices) and how much it matters (the severity). Two things are left to the
 // dashboard, because only it knows "now": whether the device has come back since
 // it went offline, and whether a sleeping device is late. Both are answered here,
 // in one place, so the card in the grid and the header on the device page can
@@ -147,6 +147,11 @@ export const EVENT_REASON_LABEL_KEYS = {
   noMotion: 'device:events.reason.noMotion',
   stopped: 'device:events.reason.stopped',
   motionOff: 'device:events.reason.motionOff',
+  found: 'device:events.reason.found',
+  notFound: 'device:events.reason.notFound',
+  deviceAdded: 'device:events.reason.deviceAdded',
+  deviceRenamed: 'device:events.reason.deviceRenamed',
+  deviceRemoved: 'device:events.reason.deviceRemoved',
 } as const satisfies Record<DeviceEventReason, string>
 
 export const EVENT_SEVERITY_LABEL_KEYS = {

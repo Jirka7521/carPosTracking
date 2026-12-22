@@ -63,9 +63,11 @@
       "time": "Čas"
     },
     "detail": {
+      "actor": "provedl(a) {{name}}",
       "battery": "baterie {{value}} %",
       "charging": "nabíjí se",
       "code": "kód {{code}}",
+      "renamed": "{{from}} → {{to}}",
       "sleepFor": "spánek {{duration}}",
       "sleepUntil": "spánek {{duration}}, návrat kolem {{time}}"
     },
@@ -108,11 +110,16 @@
       "checking": "Kontrola pohybu",
       "connectionLost": "Spojení ztraceno bez rozloučení",
       "crash": "Restart po pádu",
+      "deviceAdded": "Přidáno zařízení Bluetooth",
+      "deviceRemoved": "Odebráno zařízení Bluetooth",
+      "deviceRenamed": "Přejmenováno zařízení Bluetooth",
       "error": "Zastaveno kvůli chybě",
+      "found": "Nalezeno známé zařízení Bluetooth",
       "motionOff": "Hlídání pohybu vypnuto",
       "motionOn": "Hlídání pohybu zapnuto — kontrola pohybu",
       "moving": "Rozjezd — vůz se pohybuje",
       "noMotion": "Bez pohybu — vůz stojí",
+      "notFound": "Nenalezeno žádné známé zařízení Bluetooth",
       "powerLoss": "Restart po výpadku napájení",
       "powerOff": "Vypnuto vypínačem",
       "powerOn": "Zapnuto",

@@ -34,11 +34,15 @@
       "intervalParked": "Hlásit každých (při parkování)",
       "wakeWaitHint": "Když akcelerometr tracker probudí, zůstane tracker tak dlouho vzhůru a hledá pohyb. Pokud auto jede, hlásí v intervalu za jízdy; pokud ne, znovu usne."
     },
+    "bluetoothHint": "Dokud je auto v pohybu, tracker hledání opakuje, ať někoho našel, nebo ne. Potřebuje aspoň jedno známé zařízení Bluetooth.",
     "configCheckLabel": "Znovu kontrolovat každých",
     "configCheckSleepNote": "Hluboký spánek je zapnutý, takže toto nastavení nic nedělá. Spící tracker nemá spojení, které by kontroloval — konfiguraci si načte znovu při každém probuzení, což už tuto hodnotu činí zbytečnou.",
     "deviceStillOn": "Zařízení stále používá {{value}}",
     "everyDuration": "každých {{duration}}",
     "field": {
+      "bluetoothEnabled": "Při pohybu auta hledat známá zařízení Bluetooth",
+      "bluetoothIntervalSeconds": "Hledat znovu každých",
+      "bluetoothSearchSeconds": "Hledat nejdéle",
       "configCheckSeconds": "Kontrolovat nastavení každých",
       "fixTimeoutSeconds": "Časový limit GNSS fixace",
       "intervalSeconds": "Hlásit každých",
@@ -62,6 +66,7 @@
     "fixTimeoutHint": "Studený start pod špatným výhledem na oblohu může legitimně trvat minuty. Příliš krátká hodnota znamená, že zaparkované auto nikdy nenahlásí polohu; příliš dlouhá spálí baterii, kterou měl spánek ušetřit.",
     "fixTimeoutLabel": "Vzdát fixaci po",
     "group": {
+      "bluetooth": "Hledání Bluetooth",
       "gnss": "GNSS",
       "motion": "Probuzení pohybem",
       "queue": "Nedoručené polohy",
@@ -251,7 +256,14 @@
     "wifiSsidHint": "Vyplněním se také zapne <code>kWifiEnabled</code>. Ponecháte-li prázdné, WiFi zůstane vypnutá, aby tracker při každém startu nečekal na vypršení připojení."
   },
   "sharing": {
-    "confirmRemove": "Odebrat přístup uživateli {{email}}?\nToto zařízení pak již neuvidí.",
+    "bluetoothKeep": "Ponechat jako známá zařízení",
+    "bluetoothKeepHint": "Tracker je bude dál poznávat. Odebrat je můžete později.",
+    "bluetoothQuestion_one": "Tento uživatel přidal {{count}} zařízení Bluetooth. Co s ním?",
+    "bluetoothQuestion_few": "Tento uživatel přidal {{count}} zařízení Bluetooth. Co s nimi?",
+    "bluetoothQuestion_many": "Tento uživatel přidal {{count}} zařízení Bluetooth. Co s nimi?",
+    "bluetoothQuestion_other": "Tento uživatel přidal {{count}} zařízení Bluetooth. Co s nimi?",
+    "bluetoothRemove": "Odebrat přidaná zařízení",
+    "bluetoothRemoveHint": "Tracker je přestane poznávat, takže jízda jen s nimi vyvolá upozornění.",
     "invite": {
       "confirmWithdraw": "Stáhnout tuto pozvánku? Její odkaz okamžitě přestane fungovat.",
       "copy": "Kopírovat odkaz",
@@ -274,7 +286,10 @@
     "peopleWithAccess": "Lidé s přístupem",
     "readOnlyNote": "Máte oprávnění Nastavení — vidíte, kdo má přístup, ale k pozvání či úpravě uživatelů potřebujete oprávnění Sdílení.",
     "remove": "Odebrat",
+    "removeBody": "Toto zařízení pak již neuvidí.",
+    "removeConfirm": "Odebrat přístup",
     "removed": "Přístup uživatele {{email}} byl odebrán.",
+    "removeTitle": "Odebrat přístup uživateli {{email}}?",
     "title": "Správa přístupu"
   },
   "sync": {

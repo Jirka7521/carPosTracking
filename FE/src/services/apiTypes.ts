@@ -91,6 +91,9 @@ export type DeviceDto = {
   // never has. Whether it has since come back is answered by comparing against
   // lastOnlineAt / lastSeenAt; see utils/deviceEvents.ts resolveLinkState.
   lastOfflineEvent: DeviceOfflineEventDto | null
+  // Set while the tracker's latest Bluetooth search found none of its known
+  // devices — the red alert. The next search that finds one clears it.
+  bluetoothAlert: DeviceBluetoothAlertDto | null
   // How many accounts and live share links can see this device right now. Always
   // present, and people is always at least 1.
   accessCounts: DeviceAccessCountsDto
@@ -165,13 +168,23 @@ export type DeviceMotionReason =
   | 'stopped'
   | 'motionOff'
 
+// A search for the tracker's known Bluetooth devices ('found' / 'notFound'), or
+// somebody changing the list of them.
+export type DeviceBluetoothReason =
+  | 'found'
+  | 'notFound'
+  | 'deviceAdded'
+  | 'deviceRenamed'
+  | 'deviceRemoved'
+
 export type DeviceEventReason =
   | DeviceOfflineReason
   | DeviceRestartReason
   | DeviceWakeReason
   | DeviceMotionReason
+  | DeviceBluetoothReason
 
-export type DeviceEventKind = 'offline' | 'restart' | 'wake' | 'motion'
+export type DeviceEventKind = 'offline' | 'restart' | 'wake' | 'motion' | 'bluetooth'
 
 // Decided by the API alone, lowest first. 'normal' is expected behaviour (a
 // planned sleep), 'alert' needs attention (low battery), 'error' is a fault.
@@ -205,8 +218,17 @@ export interface DeviceEventDto {
   // Battery percent the device last knew; 0 is the "charging" sentinel.
   batteryPct: number | null
   sleepSeconds: number | null
-  // A short machine code qualifying an error, e.g. 'gnss_init'.
+  // A short machine code qualifying an error, e.g. 'gnss_init'; for a Bluetooth
+  // search, what started it (BluetoothSearchTrigger).
   detail: string | null
+  // For a change somebody made to the Bluetooth list: who, the device's name at
+  // the time, and for a rename the name before it. The person is null once their
+  // account has been erased.
+  actorName: string | null
+  subjectName: string | null
+  previousName: string | null
+  // The known Bluetooth devices a search found; empty for every other event.
+  foundDeviceNames: string[]
 }
 
 // One row in GET /api/access?deviceId=X — the four capability flags a user
@@ -227,6 +249,9 @@ export type AccessDto = {
   // The grant of the account that registered the device. The API refuses to
   // edit or revoke it, so the dashboard does not offer to.
   isOwner: boolean
+  // How many of the tracker's known Bluetooth devices this person added. Removing
+  // them asks whether those go too.
+  bluetoothDeviceCount: number
 }
 
 // POST /api/devices. The server grants the creator full access. There is no
@@ -363,6 +388,14 @@ export type DeviceConfigValuesDto = {
   movingIntervalSeconds: number
   movingSleepBetween: boolean
   movingFixTimeoutSeconds: number
+
+  // ---- Known Bluetooth devices -------------------------------------------
+  // Whether the tracker looks for them when the car moves.
+  bluetoothEnabled: boolean
+  // Seconds from one search to the next while it keeps moving. 60 … 86400.
+  bluetoothIntervalSeconds: number
+  // How long one search looks before it reports "nobody". 10 … 300 seconds.
+  bluetoothSearchSeconds: number
 }
 
 // One revision, as returned by the state and history endpoints.
@@ -852,6 +885,9 @@ export interface TripSummaryDto {
   locationRuleAtEnd: boolean | null
   name: string | null
   statsPending: boolean
+  // Which known Bluetooth devices were in the car; null when the tracker knew
+  // none at the time.
+  bluetooth: TripBluetoothDto | null
 }
 
 // GET /api/devices/{deviceId}/trips?journey=all|none|{id}&before=&limit=
@@ -1025,4 +1061,142 @@ export interface TripSettingsUpdateRequestDto {
   minStopSeconds: number
   stopRadiusMeters: number
   minTripDistanceMeters: number
+}
+
+// ---------------------------------------------------------------------------
+// Known Bluetooth devices: the phones, watches and tags a tracker recognises.
+//
+// The pairing itself lives in the tracker's flash; the API holds only what is
+// here. Adding, renaming and removing need canModifySettings; every account with
+// access sees the list, and a temporary share link sees none of it.
+// ---------------------------------------------------------------------------
+
+export type BluetoothCategory = 'phone' | 'watch' | 'audio' | 'tag' | 'computer' | 'other'
+
+// How hard a device is to imitate: 'secure' was paired with a code compared on
+// both screens, 'weak' without one (headphones have no screen), and 'copyable'
+// cannot pair at all, so only its address — which anybody nearby can copy —
+// tells the tracker it is there.
+export type BluetoothProtection = 'secure' | 'weak' | 'copyable'
+
+// What started a search: the car moving off, or the interval while it drives.
+export type BluetoothSearchTrigger = 'accelerometer' | 'interval'
+
+// Whether devices can be paired yet: the tracker's command key is missing, its
+// firmware has never announced Bluetooth, or everything is in place.
+export type BluetoothSetup = 'needsKey' | 'needsFirmware' | 'ready'
+
+export interface DeviceBluetoothAlertDto {
+  occurredAt: string
+  trigger: BluetoothSearchTrigger
+}
+
+export interface BluetoothDeviceDto {
+  id: string
+  // One name for everybody with access.
+  name: string
+  category: BluetoothCategory
+  protection: BluetoothProtection
+  // Null once that account has been erased.
+  addedByName: string | null
+  addedAt: string
+  lastSeenAt: string | null
+  // Since when the tracker no longer has it (flash wiped, board swapped). It has
+  // to be removed and paired again.
+  missingSince: string | null
+}
+
+// GET /api/devices/{deviceId}/bluetooth
+export interface BluetoothOverviewDto {
+  setup: BluetoothSetup
+  // The PUBLIC key the firmware checks commands with; null without
+  // canModifySettings.
+  commandPublicKeyPem: string | null
+  maxDevices: number
+  devices: BluetoothDeviceDto[]
+}
+
+// PUT /api/devices/{deviceId}/bluetooth/{id}
+export interface BluetoothDeviceUpdateRequestDto {
+  name: string
+  category: BluetoothCategory
+}
+
+export type BluetoothPairingState =
+  | 'idle'
+  | 'waiting'
+  | 'scanning'
+  | 'pairing'
+  | 'confirm'
+  | 'paired'
+  | 'failed'
+
+export type BluetoothPairingFailure =
+  | 'trackerSilent'
+  | 'timeout'
+  | 'rejected'
+  | 'notSupported'
+  | 'limitReached'
+  | 'error'
+
+// One device in range of the tracker during a pairing. Most belong to strangers,
+// so the server keeps them only for as long as the pairing takes.
+export interface BluetoothCandidateDto {
+  number: number
+  // Null when it broadcasts none.
+  name: string | null
+  category: BluetoothCategory
+  signalDbm: number | null
+  canPair: boolean
+}
+
+// GET /api/devices/{deviceId}/bluetooth/pairing
+export interface BluetoothPairingDto {
+  state: BluetoothPairingState
+  // Only the person who started a pairing sees the candidates and the code.
+  startedByYou: boolean
+  startedAt: string | null
+  expiresAt: string | null
+  candidates: BluetoothCandidateDto[]
+  selectedCandidate: number | null
+  code: string | null
+  failure: BluetoothPairingFailure | null
+  pairedDeviceId: string | null
+}
+
+// POST /api/devices/{deviceId}/bluetooth/pairing/select
+export interface BluetoothPairingSelectRequestDto {
+  candidate: number
+  name: string
+  category: BluetoothCategory
+}
+
+// POST /api/devices/{deviceId}/bluetooth/pairing/confirm
+export interface BluetoothPairingConfirmRequestDto {
+  codesMatch: boolean
+}
+
+// 'known' — somebody was found at least once; 'none' — searches ran and found
+// nobody (the red alert); 'noData' — no search ran during the trip.
+export type TripBluetoothStatus = 'known' | 'none' | 'noData'
+
+export interface TripBluetoothSpanDto {
+  from: string
+  to: string
+}
+
+export interface TripBluetoothDeviceDto {
+  id: string
+  name: string
+  category: BluetoothCategory
+  protection: BluetoothProtection
+  seenCount: number
+  spans: TripBluetoothSpanDto[]
+}
+
+export interface TripBluetoothDto {
+  status: TripBluetoothStatus
+  searchCount: number
+  emptySearchCount: number
+  devices: TripBluetoothDeviceDto[]
 }

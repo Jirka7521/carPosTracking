@@ -23,6 +23,7 @@ import errors from './locales/en/errors.json'
 import legal from './locales/en/legal.json'
 import share from './locales/en/share.json'
 import trips from './locales/en/trips.json'
+import bluetooth from './locales/en/bluetooth.json'
 
 export const enResources = {
   common,
@@ -36,6 +37,7 @@ export const enResources = {
   legal,
   share,
   trips,
+  bluetooth,
 } as const
 
 // The namespace names, derived from the catalogue rather than repeated.

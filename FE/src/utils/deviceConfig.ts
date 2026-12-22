@@ -48,6 +48,8 @@ export const CONFIG_LIMITS = {
   // The moving set is bounded exactly like the standby set it mirrors.
   movingIntervalSeconds: { min: 5, max: 86400 },
   movingFixTimeoutSeconds: { min: 15, max: 3600 },
+  bluetoothIntervalSeconds: { min: 60, max: 86400 },
+  bluetoothSearchSeconds: { min: 10, max: 300 },
 } as const
 
 // Every editable key, in the order the form and the pending table present them.
@@ -69,6 +71,9 @@ export const CONFIG_FIELD_ORDER: readonly (keyof DeviceConfigValuesDto)[] = [
   'movingIntervalSeconds',
   'movingSleepBetween',
   'movingFixTimeoutSeconds',
+  'bluetoothEnabled',
+  'bluetoothIntervalSeconds',
+  'bluetoothSearchSeconds',
 ]
 
 // The three settings that differ per operating mode, as a map from the role a
@@ -130,6 +135,9 @@ export const CONFIG_FIELD_LABEL_KEYS = {
   movingIntervalSeconds: 'settings:config.field.movingIntervalSeconds',
   movingSleepBetween: 'settings:config.field.movingSleepBetween',
   movingFixTimeoutSeconds: 'settings:config.field.movingFixTimeoutSeconds',
+  bluetoothEnabled: 'settings:config.field.bluetoothEnabled',
+  bluetoothIntervalSeconds: 'settings:config.field.bluetoothIntervalSeconds',
+  bluetoothSearchSeconds: 'settings:config.field.bluetoothSearchSeconds',
 } as const satisfies Record<keyof DeviceConfigValuesDto, string>
 
 // Which settings differ between two revisions. Returns keys in CONFIG_FIELD_ORDER
@@ -152,6 +160,7 @@ export function formatConfigValue(
     case 'sleepBetween':
     case 'movingSleepBetween':
     case 'motionEnabled':
+    case 'bluetoothEnabled':
       return values[key] ? i18n.t('common:onOff.on') : i18n.t('common:onOff.off')
     case 'intervalSeconds':
     case 'movingIntervalSeconds':
@@ -160,6 +169,8 @@ export function formatConfigValue(
     case 'configCheckSeconds':
     case 'motionWakeWaitSeconds':
     case 'motionStopWaitSeconds':
+    case 'bluetoothIntervalSeconds':
+    case 'bluetoothSearchSeconds':
       return i18n.t('common:units.abbrevSeconds', { value: values[key] })
     case 'queueMaxFixes':
       return i18n.t('settings:config.fixesCount', {
@@ -354,6 +365,8 @@ export function validateConfigRanges(values: DeviceConfigValuesDto): string | nu
     { key: 'motionStopWaitSeconds', value: values.motionStopWaitSeconds },
     { key: 'movingIntervalSeconds', value: values.movingIntervalSeconds },
     { key: 'movingFixTimeoutSeconds', value: values.movingFixTimeoutSeconds },
+    { key: 'bluetoothIntervalSeconds', value: values.bluetoothIntervalSeconds },
+    { key: 'bluetoothSearchSeconds', value: values.bluetoothSearchSeconds },
   ]
 
   for (const check of checks) {

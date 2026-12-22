@@ -5187,3 +5187,340 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ================================================================
+ * KNOWN BLUETOOTH DEVICES
+ *     The list in Settings, the pairing dialog, the red alert on the
+ *     card and page, and who was in the car on a trip.
+ * ================================================================ */
+
+/* ---- The search settings, inside the settings form ---- */
+
+.bt-search {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+/* ---- The red alert ---- */
+
+.device-card--alert,
+.device-card--alert:hover {
+  border-color: var(--danger);
+}
+
+.bt-card-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.bt-page-alert {
+  margin-top: 12px;
+  border-left-width: 5px;
+  border-left-color: var(--danger);
+}
+
+.trip-badge--alert {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+/* ---- The list ---- */
+
+.bt-count {
+  margin-left: auto;
+}
+
+.bt-devices,
+.bt-candidates {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bt-device {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.bt-device:first-child {
+  border-top: none;
+}
+
+.bt-device-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.bt-device-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.bt-device-text {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bt-device-name {
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.bt-kind {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.bt-device-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.bt-pill {
+  padding: 2px 9px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.bt-pill--secure {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+
+.bt-pill--weak {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+
+.bt-device-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--gray-50);
+}
+
+.bt-name-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.bt-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.bt-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.bt-continue {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
+.bt-key summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+.bt-key pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--gray-100);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+/* ---- Pairing ---- */
+
+.bt-candidates {
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+.bt-candidate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  border-top: 1px solid var(--border);
+}
+
+.bt-candidate:first-child {
+  border-top: none;
+}
+
+.bt-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+}
+
+.bt-pair-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The code people compare with the one on their phone: large, spaced, and in the
+   monospace face so no digit is taken for another. */
+.modal-body .bt-code {
+  margin: 14px 0;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-h);
+}
+
+/* ---- Removing somebody's access ---- */
+
+.bt-remove-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.bt-remove-choice legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+/* ---- Who was in the car on a trip ---- */
+
+.trip-presence {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-bg);
+}
+
+.trip-presence-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.trip-presence-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.trip-presence-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) minmax(0, 1fr) minmax(96px, 170px);
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.trip-presence-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.trip-presence-label {
+  color: var(--text-h);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.trip-presence-bar {
+  position: relative;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--gray-200);
+}
+
+/* A device one search found has no length; the minimum keeps it visible, and the
+   negative margin keeps a sighting at the very end inside the bar. */
+.trip-presence-span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 10px;
+  margin-right: -10px;
+  border-radius: 7px;
+  background: var(--success);
+}
+
+.trip-presence-times {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.trip-presence-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+  .trip-presence-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .bt-name-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

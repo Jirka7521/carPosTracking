@@ -27,6 +27,11 @@ import type {
   AccessUpdateRequestDto,
   AckKeyImportedDto,
   AuthResponseDto,
+  BluetoothDeviceUpdateRequestDto,
+  BluetoothOverviewDto,
+  BluetoothPairingConfirmRequestDto,
+  BluetoothPairingDto,
+  BluetoothPairingSelectRequestDto,
   ChangePasswordRequestDto,
   DeviceAliasUpdateRequestDto,
   DeviceConfigStateDto,
@@ -838,8 +843,15 @@ export async function updateAccessGrant(
   return request<AccessDto>('PUT', `/access/${segment(accessId)}`, { body: payload })
 }
 
-export async function revokeAccessGrant(accessId: number): Promise<void> {
-  await request<null>('DELETE', `/access/${segment(accessId)}`)
+// `removeBluetoothDevices` also removes the known Bluetooth devices that person
+// added to the tracker; otherwise they stay.
+export async function revokeAccessGrant(
+  accessId: number,
+  removeBluetoothDevices: boolean,
+): Promise<void> {
+  await request<null>('DELETE', `/access/${segment(accessId)}`, {
+    query: { removeBluetoothDevices: removeBluetoothDevices ? true : undefined },
+  })
 }
 
 // ----- Access invitations -----
@@ -1058,4 +1070,61 @@ export async function updateShareLink(
 // the new pair.
 export async function reissueShareLink(shareId: string): Promise<ShareLinkCreatedDto> {
   return request<ShareLinkCreatedDto>('POST', `/shares/${segment(shareId)}/reissue`)
+}
+
+// ----- Known Bluetooth devices -----
+//
+// The list is the API's; the pairing behind it lives in the tracker, which is
+// told about each change when it is next connected.
+
+export async function fetchBluetoothOverview(deviceId: string): Promise<BluetoothOverviewDto> {
+  return request<BluetoothOverviewDto>('GET', `/devices/${segment(deviceId)}/bluetooth`)
+}
+
+// For a tracker registered before the feature: makes the key its commands are
+// signed with. The firmware then has to be flashed with the public half.
+export async function createBluetoothCommandKey(deviceId: string): Promise<BluetoothOverviewDto> {
+  return request<BluetoothOverviewDto>('POST', `/devices/${segment(deviceId)}/bluetooth/command-key`)
+}
+
+export async function updateBluetoothDevice(
+  deviceId: string,
+  id: string,
+  payload: BluetoothDeviceUpdateRequestDto,
+): Promise<void> {
+  await request<null>('PUT', `/devices/${segment(deviceId)}/bluetooth/${segment(id)}`, { body: payload })
+}
+
+export async function removeBluetoothDevice(deviceId: string, id: string): Promise<void> {
+  await request<null>('DELETE', `/devices/${segment(deviceId)}/bluetooth/${segment(id)}`)
+}
+
+export async function fetchBluetoothPairing(deviceId: string): Promise<BluetoothPairingDto> {
+  return request<BluetoothPairingDto>('GET', `/devices/${segment(deviceId)}/bluetooth/pairing`)
+}
+
+export async function startBluetoothPairing(deviceId: string): Promise<BluetoothPairingDto> {
+  return request<BluetoothPairingDto>('POST', `/devices/${segment(deviceId)}/bluetooth/pairing`)
+}
+
+export async function selectBluetoothCandidate(
+  deviceId: string,
+  payload: BluetoothPairingSelectRequestDto,
+): Promise<BluetoothPairingDto> {
+  return request<BluetoothPairingDto>('POST', `/devices/${segment(deviceId)}/bluetooth/pairing/select`, {
+    body: payload,
+  })
+}
+
+export async function confirmBluetoothCode(
+  deviceId: string,
+  payload: BluetoothPairingConfirmRequestDto,
+): Promise<BluetoothPairingDto> {
+  return request<BluetoothPairingDto>('POST', `/devices/${segment(deviceId)}/bluetooth/pairing/confirm`, {
+    body: payload,
+  })
+}
+
+export async function cancelBluetoothPairing(deviceId: string): Promise<void> {
+  await request<null>('DELETE', `/devices/${segment(deviceId)}/bluetooth/pairing`)
 }

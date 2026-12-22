@@ -61,6 +61,12 @@ export default defineConfig({
       'link.reason.*',         // utils/deviceEvents.ts  OFFLINE_BADGE_LABEL_KEYS
       'events.reason.*',       // utils/deviceEvents.ts  EVENT_REASON_LABEL_KEYS
       'events.severity.*',     // utils/deviceEvents.ts  EVENT_SEVERITY_LABEL_KEYS
+      'category.*',            // utils/bluetooth.ts  CATEGORY_LABEL_KEYS
+      'protection.*',          // utils/bluetooth.ts  PROTECTION_LABEL_KEYS
+      'protectionHint.*',      // utils/bluetooth.ts  PROTECTION_HINT_KEYS
+      'trigger.*',             // utils/bluetooth.ts  SEARCH_TRIGGER_LABEL_KEYS
+      'signal.*',              // utils/bluetooth.ts  SIGNAL_LABEL_KEYS
+      'failure.*',             // utils/bluetooth.ts  PAIRING_FAILURE_KEYS
     ],
   },
 
