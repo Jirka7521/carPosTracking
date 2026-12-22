@@ -34,13 +34,14 @@ public sealed class DeviceEventConfiguration : IEntityTypeConfiguration<DeviceEv
         {
             table.HasCheckConstraint(
                 "ck_device_events_kind",
-                "kind IN ('offline', 'restart', 'wake', 'motion')");
+                "kind IN ('offline', 'restart', 'wake', 'motion', 'bluetooth')");
             table.HasCheckConstraint(
                 "ck_device_events_reason",
                 "(kind = 'offline' AND reason IN ('sleep', 'sleepNoMotion', 'powerOff', 'batteryLow', 'error', 'connectionLost'))"
                 + " OR (kind = 'restart' AND reason IN ('powerOn', 'powerLoss', 'crash'))"
                 + " OR (kind = 'wake' AND reason IN ('timer', 'accelerometer', 'powerSwitch'))"
-                + " OR (kind = 'motion' AND reason IN ('checking', 'activity', 'motionOn', 'moving', 'noMotion', 'stopped', 'motionOff'))");
+                + " OR (kind = 'motion' AND reason IN ('checking', 'activity', 'motionOn', 'moving', 'noMotion', 'stopped', 'motionOff'))"
+                + " OR (kind = 'bluetooth' AND reason IN ('found', 'notFound', 'deviceAdded', 'deviceRenamed', 'deviceRemoved'))");
             table.HasCheckConstraint(
                 "ck_device_events_severity",
                 "severity IN ('normal', 'alert', 'error')");
@@ -106,6 +107,23 @@ public sealed class DeviceEventConfiguration : IEntityTypeConfiguration<DeviceEv
         builder.Property(deviceEvent => deviceEvent.Detail)
             .HasColumnName("detail")
             .HasMaxLength(DetailMaxLength);
+
+        builder.Property(deviceEvent => deviceEvent.ActorUserId)
+            .HasColumnName("actor_user_id");
+
+        // SetNull: erasing an account keeps the entry and drops the person from it.
+        builder.HasOne(deviceEvent => deviceEvent.Actor)
+            .WithMany()
+            .HasForeignKey(deviceEvent => deviceEvent.ActorUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.Property(deviceEvent => deviceEvent.SubjectName)
+            .HasColumnName("subject_name")
+            .HasMaxLength(Dtos.BluetoothRules.MaxNameLength);
+
+        builder.Property(deviceEvent => deviceEvent.PreviousName)
+            .HasColumnName("previous_name")
+            .HasMaxLength(Dtos.BluetoothRules.MaxNameLength);
 
         // Every read is "this device, newest first, maybe a time range" — the Events
         // tab, the badge's latest-offline subquery, and both erasure paths — and all of

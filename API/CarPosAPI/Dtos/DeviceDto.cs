@@ -50,6 +50,11 @@ namespace CarPosAPI.Dtos;
 /// The most recent time the device went offline and why, or null when it never has
 /// (or its firmware predates status messages). Drives the dashboard's status badge.
 /// </param>
+/// <param name="BluetoothAlert">
+/// Set while the latest search for known Bluetooth devices found none of them - the car was
+/// moved by nobody it knows. Null when all is well, the feature is off, or the tracker knows
+/// no device.
+/// </param>
 /// <param name="AccessCounts">
 /// How many accounts and live share links can currently see this device. Two
 /// counts, no identities — see <see cref="DeviceAccessCountsDto"/> for why
@@ -68,5 +73,6 @@ public sealed record DeviceDto(
     DeviceLastPositionDto? LastPosition,
     DateTime? LastOnlineAt,
     DeviceOfflineEventDto? LastOfflineEvent,
+    DeviceBluetoothAlertDto? BluetoothAlert,
     DeviceAccessCountsDto AccessCounts,
     DevicePermissionsDto Permissions);

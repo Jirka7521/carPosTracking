@@ -112,6 +112,23 @@ public sealed class DeviceConfigProfile
     /// <summary>How long the device chases a GNSS lock while moving, in seconds.</summary>
     public int MovingFixTimeoutSeconds { get; set; }
 
+    // The Bluetooth search settings. They travel inside the document's "motion" object
+    // because a search only ever starts from movement: with motion wake off there is
+    // nothing to trigger one.
+
+    /// <summary>
+    /// Whether the device looks for its known Bluetooth devices when it moves. On by
+    /// default and harmless without any paired: with nothing to look for it never
+    /// searches.
+    /// </summary>
+    public bool BluetoothEnabled { get; set; } = Dtos.DeviceConfigRules.DefaultBluetoothEnabled;
+
+    /// <summary>Seconds between two searches while the vehicle is in use.</summary>
+    public int BluetoothIntervalSeconds { get; set; } = Dtos.DeviceConfigRules.DefaultBluetoothIntervalSeconds;
+
+    /// <summary>The longest one search may take, in seconds.</summary>
+    public int BluetoothSearchSeconds { get; set; } = Dtos.DeviceConfigRules.DefaultBluetoothSearchSeconds;
+
     /// <summary>Who created it. Null when the author's account has since been removed.</summary>
     public int? CreatedByUserId { get; set; }
 

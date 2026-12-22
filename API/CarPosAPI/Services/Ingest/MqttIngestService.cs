@@ -46,6 +46,7 @@ internal sealed class MqttIngestService : BackgroundService
     private readonly IStatusIngestPipeline _statusPipeline;
     private readonly IAckPublisher _ackPublisher;
     private readonly IConfigPublisher _configPublisher;
+    private readonly ICommandPublisher _commandPublisher;
     private readonly MqttConnectionState _state;
     private readonly ILogger<MqttIngestService> _logger;
 
@@ -65,6 +66,7 @@ internal sealed class MqttIngestService : BackgroundService
     /// <param name="statusPipeline">The status-topic processing pipeline.</param>
     /// <param name="ackPublisher">Given the live client so the pipeline can reply to devices.</param>
     /// <param name="configPublisher">Given the live client so settings can be published retained.</param>
+    /// <param name="commandPublisher">Receives the live client so Bluetooth commands can go out.</param>
     /// <param name="state">Shared connection state for health reporting.</param>
     /// <param name="logger">Structured logger.</param>
     public MqttIngestService(
@@ -74,6 +76,7 @@ internal sealed class MqttIngestService : BackgroundService
         IStatusIngestPipeline statusPipeline,
         IAckPublisher ackPublisher,
         IConfigPublisher configPublisher,
+        ICommandPublisher commandPublisher,
         MqttConnectionState state,
         ILogger<MqttIngestService> logger)
     {
@@ -83,6 +86,7 @@ internal sealed class MqttIngestService : BackgroundService
         _statusPipeline = statusPipeline;
         _ackPublisher = ackPublisher;
         _configPublisher = configPublisher;
+        _commandPublisher = commandPublisher;
         _state = state;
         _logger = logger;
         _reconnectDelaySeconds = _mqttOptions.ReconnectMinDelaySeconds;
@@ -176,6 +180,7 @@ internal sealed class MqttIngestService : BackgroundService
         // itself, so there is no window where it holds a client that no longer exists.
         _ackPublisher.AttachClient(client);
         _configPublisher.AttachClient(client);
+        _commandPublisher.AttachClient(client);
 
         try
         {
@@ -245,6 +250,7 @@ internal sealed class MqttIngestService : BackgroundService
             // config publish cannot touch a disposed instance.
             _ackPublisher.AttachClient(null);
             _configPublisher.AttachClient(null);
+            _commandPublisher.AttachClient(null);
         }
     }
 

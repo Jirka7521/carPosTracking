@@ -60,6 +60,8 @@ public sealed class DataExportShapeTests
         typeof(JourneyExportRow),
         typeof(LocationRuleExportRow),
         typeof(TripSettingsExportRow),
+        typeof(BluetoothDeviceExportRow),
+        typeof(BluetoothSearchExportRow),
     ];
 
     [Theory]

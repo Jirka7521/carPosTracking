@@ -446,6 +446,9 @@ internal sealed class DataExportService : IDataExportService
             writer.WriteNumber("movingIntervalSeconds", profile.MovingIntervalSeconds);
             writer.WriteBoolean("movingSleepBetween", profile.MovingSleepBetween);
             writer.WriteNumber("movingFixTimeoutSeconds", profile.MovingFixTimeoutSeconds);
+            writer.WriteBoolean("bluetoothEnabled", profile.BluetoothEnabled);
+            writer.WriteNumber("bluetoothIntervalSeconds", profile.BluetoothIntervalSeconds);
+            writer.WriteNumber("bluetoothSearchSeconds", profile.BluetoothSearchSeconds);
             writer.WriteString("createdAtUtc", profile.CreatedAt);
             writer.WriteString("updatedAtUtc", profile.UpdatedAt);
             writer.WriteEndObject();
@@ -480,6 +483,9 @@ internal sealed class DataExportService : IDataExportService
             writer.WriteNumber("movingIntervalSeconds", revision.MovingIntervalSeconds);
             writer.WriteBoolean("movingSleepBetween", revision.MovingSleepBetween);
             writer.WriteNumber("movingFixTimeoutSeconds", revision.MovingFixTimeoutSeconds);
+            writer.WriteBoolean("bluetoothEnabled", revision.BluetoothEnabled);
+            writer.WriteNumber("bluetoothIntervalSeconds", revision.BluetoothIntervalSeconds);
+            writer.WriteNumber("bluetoothSearchSeconds", revision.BluetoothSearchSeconds);
             writer.WriteString("source", revision.Source.ToString());
             writer.WriteString("createdAtUtc", revision.CreatedAt);
             writer.WriteEndObject();
@@ -550,6 +556,7 @@ internal sealed class DataExportService : IDataExportService
             total += await WritePositionsAsync(writer, device.RowId, cancellationToken);
             await WriteStatusEventsAsync(writer, device.RowId, cancellationToken);
             await WriteTripsAsync(writer, device.RowId, cancellationToken);
+            await WriteBluetoothAsync(writer, device.RowId, userId, cancellationToken);
 
             writer.WriteEndObject();
         }
@@ -648,6 +655,94 @@ internal sealed class DataExportService : IDataExportService
             WriteNullableInt(writer, "batteryPct", deviceEvent.BatteryPct);
             WriteNullableInt(writer, "sleepSeconds", deviceEvent.SleepSeconds);
             writer.WriteString("detail", deviceEvent.Detail);
+            writer.WriteString("subjectName", deviceEvent.SubjectName);
+            writer.WriteString("previousName", deviceEvent.PreviousName);
+            writer.WriteEndObject();
+
+            written++;
+            if (written % FlushEveryRows == 0)
+            {
+                await writer.FlushAsync(cancellationToken);
+            }
+        }
+
+        writer.WriteEndArray();
+    }
+
+    /// <summary>
+    /// Writes one device's known Bluetooth devices and every search for them. Who added a
+    /// device is reduced to "you or somebody else": a co-user's name is their data, not the
+    /// requester's. There is no key and no address to leave out - this server has neither.
+    /// </summary>
+    /// <param name="writer">The open JSON writer, positioned inside a device object.</param>
+    /// <param name="deviceRowId">Internal device id to filter on.</param>
+    /// <param name="userId">The account being exported.</param>
+    /// <param name="cancellationToken">Cancels the queries and the write.</param>
+    /// <returns>Completes when both arrays are written.</returns>
+    private async Task WriteBluetoothAsync(
+        Utf8JsonWriter writer,
+        Guid deviceRowId,
+        int userId,
+        CancellationToken cancellationToken)
+    {
+        List<BluetoothDeviceExportRow> devices = await _context.BluetoothDevices
+            .AsNoTracking()
+            .Where(device => device.DeviceId == deviceRowId)
+            .OrderBy(device => device.AddedAt)
+            .Select(device => new BluetoothDeviceExportRow(
+                device.Id,
+                device.Name,
+                device.Category,
+                device.Protection,
+                device.AddedAt,
+                device.AddedByUserId == userId,
+                device.RemovedAt))
+            .ToListAsync(cancellationToken);
+
+        writer.WriteStartArray("knownBluetoothDevices");
+
+        foreach (BluetoothDeviceExportRow device in devices)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", device.Id);
+            writer.WriteString("name", device.Name);
+            writer.WriteString("category", device.Category);
+            writer.WriteString("protection", device.Protection);
+            writer.WriteString("addedAtUtc", device.AddedAt);
+            writer.WriteBoolean("addedByYou", device.AddedByYou);
+            WriteNullableDateTime(writer, "removedAtUtc", device.RemovedAt);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+
+        long written = 0;
+
+        writer.WriteStartArray("bluetoothSearches");
+
+        IAsyncEnumerable<BluetoothSearchExportRow> stream = _context.BluetoothSearches
+            .AsNoTracking()
+            .Where(search => search.DeviceId == deviceRowId)
+            .OrderBy(search => search.OccurredAt)
+            .ThenBy(search => search.Id)
+            .Select(search => new BluetoothSearchExportRow(
+                search.OccurredAt,
+                search.Trigger,
+                search.Sightings.Select(sighting => sighting.BluetoothDeviceId).ToList()))
+            .AsAsyncEnumerable();
+
+        await foreach (BluetoothSearchExportRow search in stream.WithCancellation(cancellationToken))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("occurredAtUtc", search.OccurredAt);
+            writer.WriteString("trigger", search.Trigger);
+            writer.WriteStartArray("foundDeviceIds");
+            foreach (Guid found in search.FoundDeviceIds)
+            {
+                writer.WriteStringValue(found);
+            }
+
+            writer.WriteEndArray();
             writer.WriteEndObject();
 
             written++;

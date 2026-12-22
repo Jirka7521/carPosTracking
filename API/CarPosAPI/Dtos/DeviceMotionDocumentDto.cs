@@ -38,10 +38,16 @@ namespace CarPosAPI.Dtos;
 /// <param name="WakeWaitSeconds">How long a wake may look for a moving fix before going back to sleep.</param>
 /// <param name="StopWaitSeconds">How long after the last moving fix the device stays in moving mode.</param>
 /// <param name="Moving">The settings the device runs while it is moving.</param>
+/// <param name="Bluetooth">
+/// How it looks for its known Bluetooth devices. In here rather than beside the motion
+/// block because movement is the only thing that starts a search. Firmware without
+/// Bluetooth ignores the key.
+/// </param>
 public sealed record DeviceMotionDocumentDto(
     [property: JsonPropertyName("enabled")] bool Enabled,
     [property: JsonPropertyName("threshold_mg")] int ThresholdMg,
     [property: JsonPropertyName("speed_kmph")] int SpeedKmph,
     [property: JsonPropertyName("wake_wait_s")] int WakeWaitSeconds,
     [property: JsonPropertyName("stop_wait_s")] int StopWaitSeconds,
-    [property: JsonPropertyName("moving")] DeviceModeDocumentDto Moving);
+    [property: JsonPropertyName("moving")] DeviceModeDocumentDto Moving,
+    [property: JsonPropertyName("bluetooth")] DeviceBluetoothDocumentDto Bluetooth);

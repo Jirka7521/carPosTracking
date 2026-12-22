@@ -118,6 +118,12 @@ a burst the device kept on its SD card while out of range. The decrypted payload
 | `… "reason":"moving"` | a fast fix — the trip started | `motion` / `moving` / **normal** |
 | `… "reason":"no_motion"` / `"stopped"` | a check found the car parked / a trip ended | `motion` / `noMotion` / `stopped` / **normal** |
 | `… "reason":"motion_off"` | motion wake was switched off | `motion` / `motionOff` / **normal** |
+| `{"type":"bluetooth","reason":"found","detail":"accelerometer","bt_found":["<ref>"]}` | a search for known Bluetooth devices found some; `detail` says what started it (`accelerometer` / `interval`) | `bluetooth` / `found` / **normal** |
+| `… "reason":"not_found"` | the search found none | `bluetooth` / `notFound` / **alert** |
+
+Two more types, `bt_pairing` and `bt_removed`, and two fields of `online`, `cmd_nonce`
+and `bt_known`, belong to the command exchange and add no row by themselves — see
+[Known Bluetooth devices](#known-bluetooth-devices).
 
 Optional fields everywhere: `time_utc` (only while the device trusts its clock),
 `battery_pct` (0 = charging), `sleep_s`, `detail`. A bad optional field is dropped
@@ -139,7 +145,8 @@ the topic, rejects the message. `wake` and `motion` never move
   the receive time. The Events tab, its range filter, the badge's latest-offline
   pick, range erasure and the export all go by `occurred_at`; `received_at` and
   `device_time` are kept beside it.
-- **No dedupe, no API ack.** A status message has no natural identity — the Last
+- **No dedupe, no API ack** (except Bluetooth searches: the same time and trigger is
+  the same search). A status message has no natural identity — the Last
   Will is legitimately the same bytes after every reconnect within one boot. The
   device clears its card on the broker's QoS-2 ack alone: this API's persistent
   session keeps the message through an outage, and a rejection is final. A QoS-2
@@ -426,7 +433,7 @@ PostgreSQL 18 + PostGIS 3.6 from [`../../Container/Postgres/`](../../Container/P
 and `BE` (runtime; SELECT/INSERT/UPDATE/DELETE only, granted automatically on
 future tables).
 
-Schema (from `InitialCreate` up to the latest, `SpeedUpLocationRuleMatching`; the
+Schema (from `InitialCreate` up to the latest, `AddBluetoothDevices`; the
 full list is in [`Data/Migrations/`](Data/Migrations/)):
 
 - **devices** — `id` (uuid PK), `device_id` (unique MQTT identity, e.g.
@@ -437,7 +444,10 @@ full list is in [`Data/Migrations/`](Data/Migrations/)):
   reaches this database; null means acks are not configured for that device and
   its fixes are stored but never confirmed), `last_seen_at` (only "device
   alive" signal — the firmware sends no heartbeat), `is_active`/`deactivated_at`
-  (soft delete), `created_at`.
+  (soft delete), `created_at`. For Bluetooth commands also `command_public_key_pem`,
+  `command_private_key_ciphertext` (encrypted at rest like the telemetry key),
+  `command_nonce` (what the tracker announced with its latest connection) and
+  `command_sequence`.
 - **positions** — `id` (bigint identity PK), `device_id` (FK, delete
   restricted), `fix_time` (GNSS time), `received_at`, `latitude`, `longitude`,
   `speed_kmph`, `altitude_m` (all CHECK-constrained), the optional sensor columns
@@ -522,6 +532,14 @@ full list is in [`Data/Migrations/`](Data/Migrations/)):
     adds only a comparison.
   - The view applies manual pin → place rule → date range.
   - SchemaSync ignores all three, since they are not tables.
+- **bluetooth_devices** (migration `AddBluetoothDevices`) — the phones, watches and
+  tags a tracker recognises: `id` (uuid, also the reference the tracker stores), shared
+  `name`, `category`, `protection`, who added and removed it and when,
+  `erased_on_tracker_at` and `missing_since`. No key and no Bluetooth address — both
+  stay in the tracker. Removal is a soft delete, so old trips still name the device.
+- **bluetooth_searches** / **bluetooth_sightings** — every search a tracker made (time,
+  trigger, whether anything answered) and which known devices answered it. A search
+  belongs to its `device_events` row and is deleted with it.
 - **device_trip_settings** — a device's trip detection thresholds (minimum
   stop, stop radius, minimum trip distance), CHECK-bounded from
   [`Dtos/TripRules.cs`](Dtos/TripRules.cs). Server-side only — never sent to the
@@ -616,7 +634,7 @@ came in over HTTPS ([`Middleware/SecurityHeadersMiddleware.cs`](Middleware/Secur
 | `POST /api/auth/register`, `POST /api/auth/login` | returns `{ user }`, sets the session cookies. Register needs `inviteCode` while `Registration:Mode` is `InviteOnly`. The code is checked **first**, so without a usable one the only answer is **400** `inviteCodeInvalid` (one code for missing, unknown, used or expired), not even `emailTaken`. `Closed` answers **403** `registrationClosed`. The code is claimed in the same transaction as the account insert, so a refused registration (e.g. email taken) leaves it unused |
 | `POST /api/auth/logout` | expires them |
 | `GET /api/me` | the caller's profile — also the frontend's session probe |
-| `GET /api/me/devices` | the caller's devices, each with `customName`, `permissions`, `accessCounts`, `lastPosition` (`{ latitude, longitude, fixTime }` of the newest fix or null — the dashboard turns it into an address in the browser, only with standing maps consent), `lastOnlineAt` and `lastOfflineEvent` (`{ reason, severity, receivedAt, sleepSeconds }` or null — drives the status badge) |
+| `GET /api/me/devices` | the caller's devices, each with `customName`, `permissions`, `accessCounts`, `lastPosition` (`{ latitude, longitude, fixTime }` of the newest fix or null — the dashboard turns it into an address in the browser, only with standing maps consent), `lastOnlineAt` `lastOfflineEvent` (`{ reason, severity, receivedAt, sleepSeconds }` or null — drives the status badge) and `bluetoothAlert` (`{ occurredAt, trigger }` when the latest search found no known Bluetooth device, else null — the red alert) |
 | `PUT /api/me/devices/{deviceId}/alias` | set/clear the caller's private device name (204) |
 | `GET /api/users/{id}` | fetch a user's profile — only yourself, or somebody you share a device with; anyone else answers 404 |
 | `PUT /api/users/{id}`, `PUT /api/users/{id}/password` | update own names; change own password |
@@ -635,9 +653,16 @@ came in over HTTPS ([`Middleware/SecurityHeadersMiddleware.cs`](Middleware/Secur
 | `POST`/`PUT`/`DELETE` `/api/devices/{deviceId}/schedule/rules[/{ruleId}]` | weekly-window CRUD |
 | `POST /api/devices/{deviceId}/schedule/resume` | end a manual override early and reapply the scheduled profile |
 | `GET /api/positions?deviceId=&from=&to=` | positions, newest first, **max 1000** |
-| `GET /api/devices/{deviceId}/events?from=&to=&minSeverity=&limit=` | the device's history (offline reasons, notable restarts, wakes, motion steps), newest first. `minSeverity` = `normal`/`alert`/`error` keeps that and worse (anything else → 400); `limit` default 200, max 1000; `from`/`to` bound the event's time (`occurredAt`) |
+| `GET /api/devices/{deviceId}/events?from=&to=&minSeverity=&limit=` | the device's history (offline reasons, notable restarts, wakes, motion steps, Bluetooth searches and list changes), newest first. Bluetooth entries also carry `foundDeviceNames`, or `actorName`, `subjectName` and `previousName`. `minSeverity` = `normal`/`alert`/`error` keeps that and worse (anything else → 400); `limit` default 200, max 1000; `from`/`to` bound the event's time (`occurredAt`) |
 | `DELETE /api/devices/{deviceId}/positions?from=&to=` | **permanently erase** a device's positions **and its connection events** over the same range; needs `CanDelete`. Trips that started in the range go too, and the range is recomputed. Returns `{ deletedCount, deletedEventCount }` |
-| `GET /api/devices/{deviceId}/trips?journey=all\|none\|{journeyId}&before=&limit=` | the device's trips, newest first, keyset-paged (`before` = the previous page's `nextCursor`; `limit` default 50, max 100). `journey` filters to trips in no journey, or directly in one. Only each trip's start and end times are stored: distance, duration and speeds are **rebuilt from the positions per response**, within a fix budget — trips it does not reach come back `statsPending`. Each trip says why it is in its journey: `journeySource` = `manual` / `locationRule` / `dateRange` / null, plus `locationRuleId` and `locationRuleAtEnd` for a place rule. `isRecalculating` while older trips are being recomputed |
+| `GET /api/devices/{deviceId}/bluetooth` | known Bluetooth devices, for **any grant**: `{ setup, commandPublicKeyPem, maxDevices, devices[] }`. `setup` = `needsKey` / `needsFirmware` / `ready`; the public key only with `CanModifySettings` |
+| `POST /api/devices/{deviceId}/bluetooth/command-key` | create the command key of a device registered before this feature; returns the overview. Everything below needs `CanModifySettings` (**403** `noPermissionManageBluetooth`) |
+| `PUT /api/devices/{deviceId}/bluetooth/{id}` | body `{ name, category }`: rename a device for everybody (204) |
+| `DELETE /api/devices/{deviceId}/bluetooth/{id}` | remove it here and from the tracker (204; **404** `noSuchBluetoothDevice`) |
+| `GET`/`POST`/`DELETE` `/api/devices/{deviceId}/bluetooth/pairing` | poll, start or cancel a pairing session. POST answers **409** `bluetoothNotReady`, `bluetoothPairingInProgress` or `bluetoothLimitReached`. Only the person who started a session sees the nearby devices and the code |
+| `POST /api/devices/{deviceId}/bluetooth/pairing/select` | body `{ candidate, name, category? }`: pair one of the devices found (**409** `bluetoothPairingChanged` when the session has moved on) |
+| `POST /api/devices/{deviceId}/bluetooth/pairing/confirm` | body `{ codesMatch }`: whether the phone shows the same six digits |
+| `GET /api/devices/{deviceId}/trips?journey=all\|none\|{journeyId}&before=&limit=` | the device's trips, newest first, keyset-paged (`before` = the previous page's `nextCursor`; `limit` default 50, max 100). `journey` filters to trips in no journey, or directly in one. Only each trip's start and end times are stored: distance, duration and speeds are **rebuilt from the positions per response**, within a fix budget — trips it does not reach come back `statsPending`. `bluetooth` says which known devices were in the car and when, or null when the tracker knew none ([rules](#presence-on-trips-and-the-alert)). Each trip says why it is in its journey: `journeySource` = `manual` / `locationRule` / `dateRange` / null, plus `locationRuleId` and `locationRuleAtEnd` for a place rule. `isRecalculating` while older trips are being recomputed |
 | `GET /api/devices/{deviceId}/trips/{tripId}` | one trip, rebuilt the same way (404 `noSuchTrip` — a recompute may have merged it) |
 | `PUT /api/devices/{deviceId}/trips/{tripId}` | name a trip; an empty name clears it (204). Needs `CanModifySettings` |
 | `POST /api/devices/{deviceId}/trips/assign` | body `{ tripIds, journeyId, automatic }`: pin up to 500 trips to a journey (`journeyId` null = to no journey), or `automatic: true` to hand them back to the place rules and date ranges. Needs `CanModifySettings`. Returns `{ moved }` |
@@ -656,7 +681,7 @@ came in over HTTPS ([`Middleware/SecurityHeadersMiddleware.cs`](Middleware/Secur
 | `GET /api/me/maps-consent` | the caller's standing agreement to load the Google map: `{ version, grantedAt }`, both null when there is none. Deliberately not on the profile DTO, which other users also receive |
 | `PUT /api/me/maps-consent` | record "Always load maps" for the account. Body `{ version }` — the dashboard's prompt version; the server stamps the time. Returns the stored agreement |
 | `DELETE /api/me/maps-consent` | withdraw it (GDPR Art. 7(3)); clears both columns. 204 either way |
-| `GET /api/access?deviceId=`, `PUT /api/access/{id}`, `DELETE /api/access/{id}` | list, edit and revoke sharing grants (`CanShare`). There is **no** `POST`: a grant only comes from an accepted invitation |
+| `GET /api/access?deviceId=`, `PUT /api/access/{id}`, `DELETE /api/access/{id}` | list, edit and revoke sharing grants (`CanShare`). `bluetoothDeviceCount` is how many known Bluetooth devices that person added; `DELETE …?removeBluetoothDevices=true` removes them with the grant, otherwise they stay. There is **no** `POST`: a grant only comes from an accepted invitation |
 | `POST /api/access/invitations` | make a single-use invitation link for a device. Body `{ deviceId, canDelete, canShare, canModifySettings }` — same rules as editing a grant (`CanShare`, active device, `GrantChangePolicy`). Returns `{ invitation, token }`; the token is shown **once** and stored only as a digest. **409** `tooManyInvitations` past `Sharing:MaxPendingInvitationsPerDevice` |
 | `GET /api/access/invitations?deviceId=` | the device's open invitations, without tokens (`CanShare`) |
 | `DELETE /api/access/invitations/{id}` | withdraw one; its link stops working at once (204) |
@@ -971,6 +996,13 @@ from.
 by the same two paths, and over the same range by `DELETE …/positions` — it records
 when the vehicle was in use just as surely as the trail does.
 
+Known Bluetooth devices follow the tracker: erased with it, and exported per device as
+`knownBluetoothDevices[]` and `bluetoothSearches[]`. The export says whether *you* added a
+device, never who else did. Erasing a time range deletes the searches in it with their
+events; erasing an account leaves the devices it added on a shared tracker, without the
+name of who added them. What a pairing scan sees — mostly strangers' devices — is held in
+memory for the minutes the pairing takes and never stored or logged.
+
 Trips are derived data kept to a minimum: only each trip's start and end times are
 stored (see [Trips and journeys](#trips-and-journeys)), so erasing positions leaves
 no stored trace of a route. `DELETE …/positions` deletes the trips that started in the
@@ -1139,8 +1171,8 @@ cache also refreshes itself every 60 minutes).
 
 ### `rotate-master-key` — replace the master key
 
-Re-encrypts every stored device private key from the current master key to a new
-one, in **one transaction**. It first opens every key with the current master key
+Re-encrypts every stored device private key — the telemetry key and the Bluetooth
+command key — from the current master key to a new one, in **one transaction**. It first opens every key with the current master key
 and writes nothing if any fails. Each re-encrypted key is proven to open under the
 new key before it is stored. The new key is read from **standard input only**,
 never an argument or a prompt, so it stays out of shell history and off the screen.
@@ -1259,7 +1291,8 @@ accelerometer interrupt wakes it, it looks for a fix faster than `motionSpeedKmp
 and from then on it reports on the moving set until `motionStopWaitSeconds` have
 passed since the last moving fix. The other four values above — the queue, both retry
 settings and the config re-check — are **shared by both modes** and have no moving
-copy. Eight more values carry this, appended to every settings request and response:
+copy. Eight more values carry this, appended to every settings request and response
+(three more, for Bluetooth, follow [below](#search-settings)):
 
 | Field | Meaning | Range | Default |
 |---|---|---|---|
@@ -1301,7 +1334,8 @@ the whole motion configuration along with the standby values:
   "config_check_s": 3600,
   "motion": { "enabled": true, "threshold_mg": 188, "speed_kmph": 3,
               "wake_wait_s": 600, "stop_wait_s": 900,
-              "moving": { "interval_s": 30, "sleep_between": false, "fix_timeout_s": 180 } } }
+              "moving": { "interval_s": 30, "sleep_between": false, "fix_timeout_s": 180 },
+              "bluetooth": { "enabled": true, "interval_s": 600, "search_s": 60 } } }
 ```
 
 [`DeviceConfigDocumentDto`](Dtos/DeviceConfigDocumentDto.cs),
@@ -1334,6 +1368,22 @@ flat values become the nested object is
 > this API **before** applying the migration — the previous build's INSERTs name the
 > dropped columns. A client still sending `movingQueueMaxFixes` and friends is not
 > rejected: unknown members are ignored.
+
+### Search settings
+
+When the car moves, a tracker looks for its known Bluetooth devices, and again at an
+interval for as long as it keeps moving:
+
+| Field | Meaning | Range | Default |
+|---|---|---|---|
+| `bluetoothEnabled` | search at all | — | true |
+| `bluetoothIntervalSeconds` | time from one search to the next, whether or not the last one found anything | 60 – 86400 | 600 |
+| `bluetoothSearchSeconds` | how long one search looks before it reports "nobody" | 10 – 300 | 60 |
+
+They travel as `motion.bluetooth` in the config document, in every schedule profile and
+in the override. `PUT …/config` and the profile endpoints **require** them, like the
+motion fields. The `AddBluetoothDevices` migration gives existing revisions and profiles
+the defaults without bumping a version. Firmware that does not know the object ignores it.
 
 ### The flow
 
@@ -1580,6 +1630,74 @@ subscribes successfully, never receives a bundle, keeps running whatever the
 config topic last told it, and looks completely healthy. The dashboard is where it
 shows up — the banner reports the device has never said which profile it is
 running. This is the same trap the ack topic has, and it has caught us before.
+
+## Known Bluetooth devices
+
+A tracker can recognise up to 15 phones, watches and tags
+([`Services/Bluetooth/`](Services/Bluetooth/)). It looks for them when the car moves and
+regularly while it drives, and reports every search. The dashboard shows who was in the
+car on each trip, and a red alert when nobody known was.
+
+> **The firmware side is not released yet.** Until a tracker announces itself with a
+> `cmd_nonce`, `setup` stays `needsFirmware` and pairing answers `bluetoothNotReady`.
+
+**Where the pairing lives.** The pairing key and the Bluetooth address stay in the
+tracker's own flash. This database holds the name, the category, who added it and the
+random reference both sides share, so a leaked database lets nobody imitate a phone.
+How hard a device is to imitate is its `protection`:
+
+| Value | Meaning |
+|---|---|
+| `secure` | paired with a six-digit code compared on both screens; recognised only by proving it holds the key |
+| `weak` | paired without a code (headphones have no screen): somebody present at the pairing could have interfered |
+| `copyable` | cannot pair; recognised by its address alone, which anybody nearby can copy. It still clears the alert, by the owner's choice |
+
+### Commands
+
+`devices/<id>/cmd`, QoS 1, **not retained**, plaintext but signed:
+
+```json
+{ "payload": "<base64 JSON>", "sig": "<base64 DER ECDSA P-256 / SHA-256 over the payload bytes>" }
+{ "v": 1, "device": "GNSS01", "nonce": "<32 hex>", "seq": 7, "cmd": "bt_pair",
+  "session": "<guid>", "candidate": 2, "ref": "<guid>" }
+```
+
+`cmd` is `bt_scan`, `bt_pair`, `bt_confirm` (with `accept`), `bt_cancel` or `bt_remove`;
+fields that do not apply are left out. The tracker must check the signature against
+`kCommandPublicKeyPem`, its own id, the nonce **it** sent with this connection, and that
+`seq` only rises. So nobody who controls the broker can add a device, and a recorded
+command is worthless. The signing key is one per tracker, separate from the telemetry
+key, encrypted under the master key and never returned.
+
+The tracker answers on its status topic, sealed like everything else there:
+
+| Message | Meaning |
+|---|---|
+| `online` + `cmd_nonce`, `bt_known: [refs]` | this connection's nonce and what the tracker keeps. Each one is a reconciliation: devices removed here, or never known here, are ordered to be forgotten, and one the tracker has lost gets `missingSince` |
+| `bt_pairing` + `session`, `state` | `scanning` (with `candidates: [{ n, name, kind, rssi, pairable }]`, at most 20), `pairing`, `code` (with `code`), `paired` (with `ref`, `protection`) or `failed` (with `reason`: `timeout`, `rejected`, `not_supported`, `limit`, `other`). Never queued on the SD card |
+| `bt_removed` + `ref` | forgotten |
+
+A pairing session waits up to 60 minutes for a sleeping tracker, then 5 minutes for each
+step. It lives in memory only, so restarting the API ends it. A device the tracker reports
+as paired **without a session waiting for it** is never stored; the tracker is told to
+forget it.
+
+### Presence on trips and the alert
+
+- A search belongs to a trip when it ran during it, or up to 10 minutes before the
+  departure if movement started it — but never before the previous trip's end.
+- `status` is `known` (somebody was found at least once), `none` (searches ran, nobody was
+  found: red) or `noData` (no search ran). `spans` joins consecutive searches that found
+  the device; one that missed it ends the span.
+- It is computed on every read (`BluetoothPresenceCalculator`), so searches that arrive
+  late from the SD card count as soon as they are stored.
+- `bluetoothAlert` on a device means its **latest** search found nobody. The next one that
+  finds somebody clears it. It is off while Bluetooth is disabled or no device is known.
+- A search sent without a trusted clock is in the event log but counts for neither.
+
+**Who may do what.** Everybody with a grant sees names and presence; managing the list
+needs `CanModifySettings`. Temporary share links carry nothing about Bluetooth. Adding,
+renaming and removing are written to the event log with the name of who did it.
 
 ## Trips and journeys
 
@@ -1839,6 +1957,12 @@ mosquitto_passwd -b /mosquitto/config/passwords carpos-api '<password>'
 # already reads it through devices/#:
 #   user GNSS01
 #   topic write devices/GNSS01/status
+#
+# Bluetooth commands: written by the dashboard account, read by the one device:
+#   user dashboard
+#   topic write devices/+/cmd
+#   user GNSS01
+#   topic read devices/GNSS01/cmd
 ```
 
 **Verify actual delivery, not just the SUBACK** — this broker once granted a

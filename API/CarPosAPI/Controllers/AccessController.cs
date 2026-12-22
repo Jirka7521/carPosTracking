@@ -85,6 +85,9 @@ public sealed class AccessController : ApiControllerBase
 
     /// <summary>Revokes a grant. The row is deactivated, never deleted.</summary>
     /// <param name="accessId">The grant to revoke.</param>
+    /// <param name="removeBluetoothDevices">
+    /// Whether the known Bluetooth devices that person added are removed as well. Default false.
+    /// </param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>204 on success, or the reason it was refused.</returns>
     [HttpDelete("{accessId:int}")]
@@ -92,11 +95,18 @@ public sealed class AccessController : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> RevokeAsync(int accessId, CancellationToken cancellationToken)
+    public async Task<IActionResult> RevokeAsync(
+        int accessId,
+        [FromQuery] bool removeBluetoothDevices = false,
+        CancellationToken cancellationToken = default)
     {
         int userId = RequireUserId(_currentUser);
 
-        OperationResult<bool> result = await _access.RevokeAsync(userId, accessId, cancellationToken);
+        OperationResult<bool> result = await _access.RevokeAsync(
+            userId,
+            accessId,
+            removeBluetoothDevices,
+            cancellationToken);
 
         return result.IsSuccess ? NoContent() : Failure(result);
     }

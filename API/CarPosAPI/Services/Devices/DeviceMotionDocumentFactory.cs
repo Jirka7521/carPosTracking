@@ -5,13 +5,13 @@ namespace CarPosAPI.Services.Devices;
 
 /// <summary>
 /// Builds the nested <c>motion</c> object of the device-facing settings document from
-/// any of the three shapes the eight motion values are held in.
+/// any of the three shapes the eleven values in it are held in.
 ///
 /// <para>
 /// The same block has to be assembled at every place a document is built — the
 /// retained config, each profile and the override in the schedule bundle, the
 /// reconnect sweep, a revision just saved. Written out by hand at each one it would be
-/// five copies of an eight-argument constructor call, and the next setting added to
+/// five copies of an eleven-argument constructor call, and the next setting added to
 /// the motion block would be missed in exactly one of them: a device then receives a
 /// document that disagrees with its own database row, with nothing anywhere to say so.
 /// One mapper means the field-to-key mapping exists once.
@@ -41,7 +41,10 @@ internal static class DeviceMotionDocumentFactory
             configVersion.MotionStopWaitSeconds,
             configVersion.MovingIntervalSeconds,
             configVersion.MovingSleepBetween,
-            configVersion.MovingFixTimeoutSeconds);
+            configVersion.MovingFixTimeoutSeconds,
+            configVersion.BluetoothEnabled,
+            configVersion.BluetoothIntervalSeconds,
+            configVersion.BluetoothSearchSeconds);
     }
 
     /// <summary>Builds the motion block for a schedule profile.</summary>
@@ -59,7 +62,10 @@ internal static class DeviceMotionDocumentFactory
             profile.MotionStopWaitSeconds,
             profile.MovingIntervalSeconds,
             profile.MovingSleepBetween,
-            profile.MovingFixTimeoutSeconds);
+            profile.MovingFixTimeoutSeconds,
+            profile.BluetoothEnabled,
+            profile.BluetoothIntervalSeconds,
+            profile.BluetoothSearchSeconds);
     }
 
     /// <summary>Builds the motion block for the dashboard's flat settings shape.</summary>
@@ -77,11 +83,14 @@ internal static class DeviceMotionDocumentFactory
             values.MotionStopWaitSeconds,
             values.MovingIntervalSeconds,
             values.MovingSleepBetween,
-            values.MovingFixTimeoutSeconds);
+            values.MovingFixTimeoutSeconds,
+            values.BluetoothEnabled,
+            values.BluetoothIntervalSeconds,
+            values.BluetoothSearchSeconds);
     }
 
     /// <summary>
-    /// The one place the eight values meet the wire shape, so the three overloads above
+    /// The one place the eleven values meet the wire shape, so the three overloads above
     /// can differ only in where they read from.
     /// </summary>
     /// <param name="enabled">Whether motion wake is on.</param>
@@ -92,6 +101,9 @@ internal static class DeviceMotionDocumentFactory
     /// <param name="movingIntervalSeconds">Moving report interval.</param>
     /// <param name="movingSleepBetween">Moving deep-sleep flag.</param>
     /// <param name="movingFixTimeoutSeconds">Moving GNSS acquire budget.</param>
+    /// <param name="bluetoothEnabled">Whether to search for known Bluetooth devices.</param>
+    /// <param name="bluetoothIntervalSeconds">Seconds between two searches.</param>
+    /// <param name="bluetoothSearchSeconds">Longest one search may take.</param>
     /// <returns>The block.</returns>
     private static DeviceMotionDocumentDto Assemble(
         bool enabled,
@@ -101,7 +113,10 @@ internal static class DeviceMotionDocumentFactory
         int stopWaitSeconds,
         int movingIntervalSeconds,
         bool movingSleepBetween,
-        int movingFixTimeoutSeconds)
+        int movingFixTimeoutSeconds,
+        bool bluetoothEnabled,
+        int bluetoothIntervalSeconds,
+        int bluetoothSearchSeconds)
     {
         return new DeviceMotionDocumentDto(
             enabled,
@@ -112,6 +127,10 @@ internal static class DeviceMotionDocumentFactory
             new DeviceModeDocumentDto(
                 movingIntervalSeconds,
                 movingSleepBetween,
-                movingFixTimeoutSeconds));
+                movingFixTimeoutSeconds),
+            new DeviceBluetoothDocumentDto(
+                bluetoothEnabled,
+                bluetoothIntervalSeconds,
+                bluetoothSearchSeconds));
     }
 }

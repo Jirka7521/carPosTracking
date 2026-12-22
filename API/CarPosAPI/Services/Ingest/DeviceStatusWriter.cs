@@ -56,7 +56,7 @@ internal sealed class DeviceStatusWriter : IDeviceStatusWriter
 
         if (status.Event is null && !status.IsOnline)
         {
-            return;  // nothing to record (cannot happen today: every offline classifies)
+            return;  // nothing to record: a pairing message, handled by IBluetoothTrackerSync
         }
 
         DateTime receivedAt = DateTime.UtcNow;
@@ -77,7 +77,18 @@ internal sealed class DeviceStatusWriter : IDeviceStatusWriter
                 await using IDbContextTransaction transaction =
                     await context.Database.BeginTransactionAsync(attemptToken);
 
-                if (status.Event is not null)
+                if (status.BluetoothSearch is not null)
+                {
+                    await StageBluetoothSearchAsync(
+                        context,
+                        deviceRowId,
+                        status,
+                        status.BluetoothSearch,
+                        receivedAt,
+                        attemptToken);
+                    await context.SaveChangesAsync(attemptToken);
+                }
+                else if (status.Event is not null)
                 {
                     context.DeviceEvents.Add(new DeviceEvent
                     {
@@ -100,13 +111,100 @@ internal sealed class DeviceStatusWriter : IDeviceStatusWriter
                     await context.Devices
                         .Where(device => device.Id == deviceRowId)
                         .ExecuteUpdateAsync(
-                            setters => setters.SetProperty(device => device.LastOnlineAt, _ => receivedAt),
+                            setters => setters
+                                .SetProperty(device => device.LastOnlineAt, _ => receivedAt)
+                                // Overwritten even with null: a tracker flashed back to
+                                // older firmware must stop looking able to pair.
+                                .SetProperty(device => device.CommandNonce, _ => status.CommandNonce),
                             attemptToken);
                 }
 
                 await transaction.CommitAsync(attemptToken);
             },
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Stages one Bluetooth search: its entry in the event log and the row the trips and the
+    /// alert are computed from.
+    ///
+    /// <para>
+    /// Unlike the other events a search is deduplicated when the tracker said when it ran. A
+    /// repeated log line is cosmetic; a repeated search would shift a trip's counts, and a
+    /// recorded "found" replayed later must not add up to anything.
+    /// </para>
+    /// </summary>
+    /// <param name="context">The attempt's context.</param>
+    /// <param name="deviceRowId">Internal id of the tracker.</param>
+    /// <param name="status">The validated message.</param>
+    /// <param name="search">Its search.</param>
+    /// <param name="receivedAt">Server receive time (UTC).</param>
+    /// <param name="cancellationToken">Cancels the database work.</param>
+    /// <returns>A task that completes when the rows are staged.</returns>
+    private static async Task StageBluetoothSearchAsync(
+        CarPosDbContext context,
+        Guid deviceRowId,
+        ValidatedDeviceStatus status,
+        ValidatedBluetoothSearch search,
+        DateTime receivedAt,
+        CancellationToken cancellationToken)
+    {
+        DateTime occurredAt = ResolveOccurredAt(receivedAt, status.DeviceTimeUtc);
+
+        if (status.DeviceTimeUtc is DateTime deviceTime
+            && await context.BluetoothSearches.AnyAsync(
+                stored => stored.DeviceId == deviceRowId
+                    && stored.Trigger == search.Trigger
+                    && stored.Event!.DeviceTime == deviceTime,
+                cancellationToken))
+        {
+            return;
+        }
+
+        // The devices in use when it ran. A removed one does not count from the moment of its
+        // removal, even while the tracker has not heard about it yet.
+        List<Guid> known = await context.BluetoothDevices
+            .Where(device => device.DeviceId == deviceRowId
+                && (device.RemovedAt == null || device.RemovedAt > occurredAt))
+            .Select(device => device.Id)
+            .ToListAsync(cancellationToken);
+
+        // Nobody is expected in the car, so nobody can be missing from it.
+        if (known.Count == 0)
+        {
+            return;
+        }
+
+        List<Guid> found = search.FoundReferences.Where(known.Contains).ToList();
+        DeviceEventClassification classification = found.Count > 0
+            ? status.Event!
+            : DeviceEventClassifier.BluetoothNotFound;
+
+        DeviceEvent deviceEvent = new DeviceEvent
+        {
+            DeviceId = deviceRowId,
+            ReceivedAt = receivedAt,
+            DeviceTime = status.DeviceTimeUtc,
+            OccurredAt = occurredAt,
+            Kind = classification.Kind,
+            Reason = classification.Reason,
+            Severity = classification.Severity,
+            BatteryPct = status.BatteryPct,
+            Detail = search.Trigger,
+        };
+
+        context.BluetoothSearches.Add(new BluetoothSearch
+        {
+            DeviceId = deviceRowId,
+            Event = deviceEvent,
+            OccurredAt = occurredAt,
+            TimeKnown = status.DeviceTimeUtc is not null,
+            Trigger = search.Trigger,
+            FoundAny = found.Count > 0,
+            Sightings = found
+                .Select(reference => new BluetoothSighting { BluetoothDeviceId = reference })
+                .ToList(),
+        });
     }
 
     /// <summary>

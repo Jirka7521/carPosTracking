@@ -427,7 +427,10 @@ internal sealed class DeviceConfigService : IDeviceConfigService
                 configVersion.MotionStopWaitSeconds,
                 configVersion.MovingIntervalSeconds,
                 configVersion.MovingSleepBetween,
-                configVersion.MovingFixTimeoutSeconds),
+                configVersion.MovingFixTimeoutSeconds,
+                configVersion.BluetoothEnabled,
+                configVersion.BluetoothIntervalSeconds,
+                configVersion.BluetoothSearchSeconds),
             configVersion.CreatedAt,
             _context.Users
                 .Where(user => user.Id == configVersion.CreatedByUserId)
@@ -467,6 +470,9 @@ internal sealed class DeviceConfigService : IDeviceConfigService
             request.MotionStopWaitSeconds,
             request.MovingIntervalSeconds,
             request.MovingSleepBetween,
-            request.MovingFixTimeoutSeconds);
+            request.MovingFixTimeoutSeconds,
+            request.BluetoothEnabled,
+            request.BluetoothIntervalSeconds,
+            request.BluetoothSearchSeconds);
     }
 }

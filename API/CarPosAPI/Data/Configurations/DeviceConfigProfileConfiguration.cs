@@ -69,6 +69,12 @@ public sealed class DeviceConfigProfileConfiguration : IEntityTypeConfiguration<
                     "ck_device_config_profiles_moving_fix_timeout_s",
                     $"moving_fix_timeout_s BETWEEN {DeviceConfigRules.MinFixTimeoutSeconds} AND {DeviceConfigRules.MaxFixTimeoutSeconds}");
                 table.HasCheckConstraint(
+                    "ck_device_config_profiles_bluetooth_interval_s",
+                    $"bluetooth_interval_s BETWEEN {DeviceConfigRules.MinBluetoothIntervalSeconds} AND {DeviceConfigRules.MaxBluetoothIntervalSeconds}");
+                table.HasCheckConstraint(
+                    "ck_device_config_profiles_bluetooth_search_s",
+                    $"bluetooth_search_s BETWEEN {DeviceConfigRules.MinBluetoothSearchSeconds} AND {DeviceConfigRules.MaxBluetoothSearchSeconds}");
+                table.HasCheckConstraint(
                     "ck_device_config_profiles_schedule_slot",
                     $"schedule_slot BETWEEN {ScheduleRules.MinScheduleSlot} AND {ScheduleRules.MaxScheduleSlot}");
             });
@@ -187,6 +193,24 @@ public sealed class DeviceConfigProfileConfiguration : IEntityTypeConfiguration<
         builder.Property(profile => profile.MovingFixTimeoutSeconds)
             .HasColumnName("moving_fix_timeout_s")
             .HasDefaultValue(DeviceConfigRules.DefaultMovingFixTimeoutSeconds)
+            .IsRequired();
+
+        // Sentinel pinned to the default for the same reason as motion_enabled: the
+        // default is TRUE, and without it "off" would be stored as on.
+        builder.Property(profile => profile.BluetoothEnabled)
+            .HasColumnName("bluetooth_enabled")
+            .HasDefaultValue(DeviceConfigRules.DefaultBluetoothEnabled)
+            .HasSentinel(DeviceConfigRules.DefaultBluetoothEnabled)
+            .IsRequired();
+
+        builder.Property(profile => profile.BluetoothIntervalSeconds)
+            .HasColumnName("bluetooth_interval_s")
+            .HasDefaultValue(DeviceConfigRules.DefaultBluetoothIntervalSeconds)
+            .IsRequired();
+
+        builder.Property(profile => profile.BluetoothSearchSeconds)
+            .HasColumnName("bluetooth_search_s")
+            .HasDefaultValue(DeviceConfigRules.DefaultBluetoothSearchSeconds)
             .IsRequired();
 
         builder.Property(profile => profile.CreatedByUserId)

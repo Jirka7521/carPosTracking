@@ -53,6 +53,32 @@ public sealed class Device
     public string? AckPublicKeyPem { get; set; }
 
     /// <summary>
+    /// Public half (PEM, P-256) of the key this server signs the device's Bluetooth
+    /// commands with. Goes into the firmware's <c>Config.h</c>; null until somebody sets
+    /// Bluetooth up for a device registered before the feature existed.
+    /// </summary>
+    public string? CommandPublicKeyPem { get; set; }
+
+    /// <summary>
+    /// Private half of <see cref="CommandPublicKeyPem"/>, encrypted at rest exactly like
+    /// <see cref="PrivateKeyCiphertext"/> but bound to its own associated data
+    /// (<see cref="Services.Bluetooth.BluetoothCommandKey"/>). A key of its own because the
+    /// telemetry key decrypts, and one key must not do both jobs.
+    /// SECRET: must never be selected into a DTO, logged, or exposed by any endpoint.
+    /// </summary>
+    public byte[]? CommandPrivateKeyCiphertext { get; set; }
+
+    /// <summary>
+    /// The random value the device announced with its latest connection. Every command
+    /// carries it back, so one recorded on the broker is worthless after the device's next
+    /// connection. Null also means the firmware has never offered Bluetooth.
+    /// </summary>
+    public string? CommandNonce { get; set; }
+
+    /// <summary>The last command number used; only ever goes up, so no command works twice.</summary>
+    public long CommandSequence { get; set; }
+
+    /// <summary>
     /// When the last accepted position message from this device arrived (UTC). One of
     /// two "device is alive" signals, beside <see cref="LastOnlineAt"/>; the reason a
     /// device went quiet lives in <see cref="DeviceEvent"/>.

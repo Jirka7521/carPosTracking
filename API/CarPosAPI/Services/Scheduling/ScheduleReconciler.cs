@@ -138,7 +138,10 @@ internal sealed class ScheduleReconciler : IScheduleReconciler
                         profile.MotionStopWaitSeconds,
                         profile.MovingIntervalSeconds,
                         profile.MovingSleepBetween,
-                        profile.MovingFixTimeoutSeconds)))
+                        profile.MovingFixTimeoutSeconds,
+                        profile.BluetoothEnabled,
+                        profile.BluetoothIntervalSeconds,
+                        profile.BluetoothSearchSeconds)))
                 .ToListAsync(cancellationToken))
             .ToDictionary(profile => profile.ProfileId);
 

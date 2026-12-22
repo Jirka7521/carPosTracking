@@ -1,6 +1,7 @@
 using CarPosAPI.Data;
 using CarPosAPI.Dtos;
 using CarPosAPI.Services.Authorization;
+using CarPosAPI.Services.Bluetooth;
 using CarPosAPI.Services.Common;
 using Microsoft.EntityFrameworkCore;
 
@@ -41,13 +42,20 @@ internal sealed class TripReadService : ITripReadService
     private readonly CarPosDbContext _context;
     private readonly IDeviceAccessAuthorizer _authorizer;
     private readonly ITripStatsCalculator _stats;
+    private readonly IBluetoothPresenceReader _presence;
 
     /// <summary>Creates the service.</summary>
     /// <param name="context">Scoped database context.</param>
     /// <param name="authorizer">Resolves the caller's grant on the device.</param>
     /// <param name="stats">Rebuilds trips from positions.</param>
-    public TripReadService(CarPosDbContext context, IDeviceAccessAuthorizer authorizer, ITripStatsCalculator stats)
+    /// <param name="presence">Says which known Bluetooth devices were on each trip.</param>
+    public TripReadService(
+        CarPosDbContext context,
+        IDeviceAccessAuthorizer authorizer,
+        ITripStatsCalculator stats,
+        IBluetoothPresenceReader presence)
     {
+        _presence = presence;
         _context = context;
         _authorizer = authorizer;
         _stats = stats;
@@ -97,8 +105,10 @@ internal sealed class TripReadService : ITripReadService
         DateTime utcNow = DateTime.UtcNow;
         Dictionary<long, TripSegmentStats?> stats = await AnalyzeAsync(access.DeviceRowId, page, utcNow, MaxFixesPerList, cancellationToken);
 
+        Dictionary<long, TripBluetoothDto> presence = await ReadPresenceAsync(access.DeviceRowId, stats, utcNow, cancellationToken);
+
         List<TripSummaryDto> items = page
-            .Select(row => ToDto(row, stats.GetValueOrDefault(row.Id)))
+            .Select(row => ToDto(row, stats.GetValueOrDefault(row.Id), presence.GetValueOrDefault(row.Id)))
             .ToList();
 
         return OperationResult<TripPageDto>.Success(new TripPageDto(
@@ -128,14 +138,17 @@ internal sealed class TripReadService : ITripReadService
             return OperationResult<TripSummaryDto>.NotFound(ErrorCodes.NoSuchTrip, "No such trip.");
         }
 
+        DateTime utcNow = DateTime.UtcNow;
         Dictionary<long, TripSegmentStats?> stats = await AnalyzeAsync(
             access.DeviceRowId,
             new[] { row },
-            DateTime.UtcNow,
+            utcNow,
             MaxFixesPerList,
             cancellationToken);
+        Dictionary<long, TripBluetoothDto> presence = await ReadPresenceAsync(access.DeviceRowId, stats, utcNow, cancellationToken);
 
-        return OperationResult<TripSummaryDto>.Success(ToDto(row, stats.GetValueOrDefault(row.Id)));
+        return OperationResult<TripSummaryDto>.Success(
+            ToDto(row, stats.GetValueOrDefault(row.Id), presence.GetValueOrDefault(row.Id)));
     }
 
     /// <inheritdoc />
@@ -234,6 +247,26 @@ internal sealed class TripReadService : ITripReadService
         return await _stats.AnalyzeAsync(deviceRowId, spans, settings, utcNow, maxFixes, cancellationToken);
     }
 
+    // Needs the computed departure and end, so a trip whose figures are pending is left out.
+    // One still going reaches to now: the latest search may be newer than the latest fix.
+    private Task<Dictionary<long, TripBluetoothDto>> ReadPresenceAsync(
+        Guid deviceRowId,
+        Dictionary<long, TripSegmentStats?> stats,
+        DateTime utcNow,
+        CancellationToken cancellationToken)
+    {
+        List<PresenceWindow> windows = new List<PresenceWindow>(stats.Count);
+        foreach (KeyValuePair<long, TripSegmentStats?> entry in stats)
+        {
+            if (entry.Value is TripSegmentStats trip)
+            {
+                windows.Add(new PresenceWindow(entry.Key, trip.Departure, trip.InProgress ? utcNow : trip.End));
+            }
+        }
+
+        return _presence.ReadAsync(deviceRowId, windows, cancellationToken);
+    }
+
     private async Task<TripTotals> TotalsAsync(Guid deviceRowId, List<TripRow> rows, CancellationToken cancellationToken)
     {
         Dictionary<long, TripSegmentStats?> stats = await AnalyzeAsync(
@@ -280,7 +313,7 @@ internal sealed class TripReadService : ITripReadService
         return dirtyFrom is DateTime mark && mark < utcNow - RecalculatingAfter;
     }
 
-    private static TripSummaryDto ToDto(TripRow row, TripSegmentStats? stats) =>
+    private static TripSummaryDto ToDto(TripRow row, TripSegmentStats? stats, TripBluetoothDto? bluetooth) =>
         stats is null
             ? new TripSummaryDto(
                 row.Id,
@@ -303,7 +336,8 @@ internal sealed class TripReadService : ITripReadService
                 row.LocationRuleId,
                 row.LocationRuleAtEnd,
                 row.Name,
-                StatsPending: true)
+                StatsPending: true,
+                Bluetooth: null)
             : new TripSummaryDto(
                 row.Id,
                 row.StartTime,
@@ -325,7 +359,8 @@ internal sealed class TripReadService : ITripReadService
                 row.LocationRuleId,
                 row.LocationRuleAtEnd,
                 row.Name,
-                StatsPending: false);
+                StatsPending: false,
+                Bluetooth: bluetooth);
 
     private static string EndKindName(TripEndKind kind) => kind switch
     {

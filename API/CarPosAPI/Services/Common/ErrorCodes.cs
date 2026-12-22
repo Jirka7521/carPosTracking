@@ -124,6 +124,29 @@ public static class ErrorCodes
     /// <summary>Settings saved, but the MQTT broker could not be reached (503).</summary>
     public const string BrokerUnavailable = "brokerUnavailable";
 
+    // ----- Bluetooth -----
+
+    /// <summary>The caller may not add, rename or remove the device's Bluetooth devices.</summary>
+    public const string NoPermissionManageBluetooth = "noPermissionManageBluetooth";
+
+    /// <summary>Bluetooth change on a soft-deleted device.</summary>
+    public const string BluetoothDeviceDeleted = "bluetoothDeviceDeleted";
+
+    /// <summary>The Bluetooth device does not exist or has been removed.</summary>
+    public const string NoSuchBluetoothDevice = "noSuchBluetoothDevice";
+
+    /// <summary>Pairing with a tracker that has no command key or no Bluetooth firmware.</summary>
+    public const string BluetoothNotReady = "bluetoothNotReady";
+
+    /// <summary>The tracker keeps as many Bluetooth devices as it can. Params: <c>limit</c>.</summary>
+    public const string BluetoothLimitReached = "bluetoothLimitReached";
+
+    /// <summary>Another pairing session is running on the tracker.</summary>
+    public const string BluetoothPairingInProgress = "bluetoothPairingInProgress";
+
+    /// <summary>A pairing step that no longer fits: the session moved on, ended or is somebody else's.</summary>
+    public const string BluetoothPairingChanged = "bluetoothPairingChanged";
+
     // ----- Schedule -----
 
     /// <summary>The caller may not use the device's schedule.</summary>

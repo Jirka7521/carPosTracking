@@ -17,7 +17,7 @@ namespace CarPosAPI.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -161,6 +161,143 @@ namespace CarPosAPI.Data.Migrations
                     b.ToTable("access_invitations", (string)null);
                 });
 
+            modelBuilder.Entity("CarPosAPI.Data.Entities.BluetoothDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<int?>("AddedByUserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("added_by_user_id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("category");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<DateTime?>("ErasedOnTrackerAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erased_on_tracker_at");
+
+                    b.Property<DateTime?>("MissingSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("missing_since");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Protection")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("protection");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<int?>("RemovedByUserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("removed_by_user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AddedByUserId");
+
+                    b.HasIndex("DeviceId")
+                        .HasDatabaseName("ix_bluetooth_devices_device_id");
+
+                    b.HasIndex("RemovedByUserId");
+
+                    b.ToTable("bluetooth_devices", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bluetooth_devices_category", "category IN ('phone', 'watch', 'audio', 'tag', 'computer', 'other')");
+
+                            t.HasCheckConstraint("ck_bluetooth_devices_protection", "protection IN ('secure', 'weak', 'copyable')");
+                        });
+                });
+
+            modelBuilder.Entity("CarPosAPI.Data.Entities.BluetoothSearch", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<long>("EventId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("event_id");
+
+                    b.Property<bool>("FoundAny")
+                        .HasColumnType("boolean")
+                        .HasColumnName("found_any");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<bool>("TimeKnown")
+                        .HasColumnType("boolean")
+                        .HasColumnName("time_known");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("trigger");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bluetooth_searches_event_id");
+
+                    b.HasIndex("DeviceId", "OccurredAt")
+                        .HasDatabaseName("ix_bluetooth_searches_device_id_occurred_at");
+
+                    b.ToTable("bluetooth_searches", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bluetooth_searches_trigger", "trigger IN ('accelerometer', 'interval')");
+                        });
+                });
+
+            modelBuilder.Entity("CarPosAPI.Data.Entities.BluetoothSighting", b =>
+                {
+                    b.Property<long>("SearchId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("search_id");
+
+                    b.Property<Guid>("BluetoothDeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bluetooth_device_id");
+
+                    b.HasKey("SearchId", "BluetoothDeviceId");
+
+                    b.HasIndex("BluetoothDeviceId")
+                        .HasDatabaseName("ix_bluetooth_sightings_bluetooth_device_id");
+
+                    b.ToTable("bluetooth_sightings", (string)null);
+                });
+
             modelBuilder.Entity("CarPosAPI.Data.Entities.Device", b =>
                 {
                     b.Property<Guid>("Id")
@@ -172,6 +309,25 @@ namespace CarPosAPI.Data.Migrations
                     b.Property<string>("AckPublicKeyPem")
                         .HasColumnType("text")
                         .HasColumnName("ack_public_key_pem");
+
+                    b.Property<string>("CommandNonce")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("command_nonce");
+
+                    b.Property<byte[]>("CommandPrivateKeyCiphertext")
+                        .HasColumnType("bytea")
+                        .HasColumnName("command_private_key_ciphertext");
+
+                    b.Property<string>("CommandPublicKeyPem")
+                        .HasColumnType("text")
+                        .HasColumnName("command_public_key_pem");
+
+                    b.Property<long>("CommandSequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("command_sequence");
 
                     b.Property<DateTime?>("ConfigAppliedAt")
                         .HasColumnType("timestamp with time zone")
@@ -329,6 +485,24 @@ namespace CarPosAPI.Data.Migrations
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
 
+                    b.Property<bool>("BluetoothEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("bluetooth_enabled");
+
+                    b.Property<int>("BluetoothIntervalSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(600)
+                        .HasColumnName("bluetooth_interval_s");
+
+                    b.Property<int>("BluetoothSearchSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(60)
+                        .HasColumnName("bluetooth_search_s");
+
                     b.Property<int>("ConfigCheckSeconds")
                         .HasColumnType("integer")
                         .HasColumnName("config_check_s");
@@ -449,6 +623,10 @@ namespace CarPosAPI.Data.Migrations
 
                     b.ToTable("device_config_profiles", null, t =>
                         {
+                            t.HasCheckConstraint("ck_device_config_profiles_bluetooth_interval_s", "bluetooth_interval_s BETWEEN 60 AND 86400");
+
+                            t.HasCheckConstraint("ck_device_config_profiles_bluetooth_search_s", "bluetooth_search_s BETWEEN 10 AND 300");
+
                             t.HasCheckConstraint("ck_device_config_profiles_config_check_s", "config_check_s BETWEEN 60 AND 86400");
 
                             t.HasCheckConstraint("ck_device_config_profiles_fix_timeout_s", "fix_timeout_s BETWEEN 15 AND 3600");
@@ -550,6 +728,24 @@ namespace CarPosAPI.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<bool>("BluetoothEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("bluetooth_enabled");
+
+                    b.Property<int>("BluetoothIntervalSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(600)
+                        .HasColumnName("bluetooth_interval_s");
+
+                    b.Property<int>("BluetoothSearchSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(60)
+                        .HasColumnName("bluetooth_search_s");
 
                     b.Property<int>("ConfigCheckSeconds")
                         .ValueGeneratedOnAdd()
@@ -669,6 +865,10 @@ namespace CarPosAPI.Data.Migrations
 
                     b.ToTable("device_config_versions", null, t =>
                         {
+                            t.HasCheckConstraint("ck_device_config_versions_bluetooth_interval_s", "bluetooth_interval_s BETWEEN 60 AND 86400");
+
+                            t.HasCheckConstraint("ck_device_config_versions_bluetooth_search_s", "bluetooth_search_s BETWEEN 10 AND 300");
+
                             t.HasCheckConstraint("ck_device_config_versions_config_check_s", "config_check_s BETWEEN 60 AND 86400");
 
                             t.HasCheckConstraint("ck_device_config_versions_fix_timeout_s", "fix_timeout_s BETWEEN 15 AND 3600");
@@ -706,6 +906,10 @@ namespace CarPosAPI.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<int?>("ActorUserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("actor_user_id");
+
                     b.Property<int?>("BatteryPct")
                         .HasColumnType("integer")
                         .HasColumnName("battery_pct");
@@ -733,6 +937,11 @@ namespace CarPosAPI.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
 
+                    b.Property<string>("PreviousName")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("previous_name");
+
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -755,7 +964,14 @@ namespace CarPosAPI.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sleep_seconds");
 
+                    b.Property<string>("SubjectName")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("subject_name");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
 
                     b.HasIndex("DeviceId", "OccurredAt")
                         .HasDatabaseName("ix_device_events_device_id_occurred_at");
@@ -764,9 +980,9 @@ namespace CarPosAPI.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_device_events_battery_pct", "battery_pct >= 0 AND battery_pct <= 100");
 
-                            t.HasCheckConstraint("ck_device_events_kind", "kind IN ('offline', 'restart', 'wake', 'motion')");
+                            t.HasCheckConstraint("ck_device_events_kind", "kind IN ('offline', 'restart', 'wake', 'motion', 'bluetooth')");
 
-                            t.HasCheckConstraint("ck_device_events_reason", "(kind = 'offline' AND reason IN ('sleep', 'sleepNoMotion', 'powerOff', 'batteryLow', 'error', 'connectionLost')) OR (kind = 'restart' AND reason IN ('powerOn', 'powerLoss', 'crash')) OR (kind = 'wake' AND reason IN ('timer', 'accelerometer', 'powerSwitch')) OR (kind = 'motion' AND reason IN ('checking', 'activity', 'motionOn', 'moving', 'noMotion', 'stopped', 'motionOff'))");
+                            t.HasCheckConstraint("ck_device_events_reason", "(kind = 'offline' AND reason IN ('sleep', 'sleepNoMotion', 'powerOff', 'batteryLow', 'error', 'connectionLost')) OR (kind = 'restart' AND reason IN ('powerOn', 'powerLoss', 'crash')) OR (kind = 'wake' AND reason IN ('timer', 'accelerometer', 'powerSwitch')) OR (kind = 'motion' AND reason IN ('checking', 'activity', 'motionOn', 'moving', 'noMotion', 'stopped', 'motionOff')) OR (kind = 'bluetooth' AND reason IN ('found', 'notFound', 'deviceAdded', 'deviceRenamed', 'deviceRemoved'))");
 
                             t.HasCheckConstraint("ck_device_events_severity", "severity IN ('normal', 'alert', 'error')");
 
@@ -1486,6 +1702,69 @@ namespace CarPosAPI.Data.Migrations
                     b.Navigation("Device");
                 });
 
+            modelBuilder.Entity("CarPosAPI.Data.Entities.BluetoothDevice", b =>
+                {
+                    b.HasOne("CarPosAPI.Data.Entities.User", "AddedBy")
+                        .WithMany()
+                        .HasForeignKey("AddedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("CarPosAPI.Data.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CarPosAPI.Data.Entities.User", "RemovedBy")
+                        .WithMany()
+                        .HasForeignKey("RemovedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("AddedBy");
+
+                    b.Navigation("Device");
+
+                    b.Navigation("RemovedBy");
+                });
+
+            modelBuilder.Entity("CarPosAPI.Data.Entities.BluetoothSearch", b =>
+                {
+                    b.HasOne("CarPosAPI.Data.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CarPosAPI.Data.Entities.DeviceEvent", "Event")
+                        .WithOne()
+                        .HasForeignKey("CarPosAPI.Data.Entities.BluetoothSearch", "EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+
+                    b.Navigation("Event");
+                });
+
+            modelBuilder.Entity("CarPosAPI.Data.Entities.BluetoothSighting", b =>
+                {
+                    b.HasOne("CarPosAPI.Data.Entities.BluetoothDevice", "BluetoothDevice")
+                        .WithMany()
+                        .HasForeignKey("BluetoothDeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CarPosAPI.Data.Entities.BluetoothSearch", "Search")
+                        .WithMany("Sightings")
+                        .HasForeignKey("SearchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BluetoothDevice");
+
+                    b.Navigation("Search");
+                });
+
             modelBuilder.Entity("CarPosAPI.Data.Entities.Device", b =>
                 {
                     b.HasOne("CarPosAPI.Data.Entities.DeviceConfigProfile", null)
@@ -1563,11 +1842,18 @@ namespace CarPosAPI.Data.Migrations
 
             modelBuilder.Entity("CarPosAPI.Data.Entities.DeviceEvent", b =>
                 {
+                    b.HasOne("CarPosAPI.Data.Entities.User", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("CarPosAPI.Data.Entities.Device", "Device")
                         .WithMany()
                         .HasForeignKey("DeviceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Actor");
 
                     b.Navigation("Device");
                 });
@@ -1652,6 +1938,11 @@ namespace CarPosAPI.Data.Migrations
                         .HasForeignKey("CarPosAPI.Data.Entities.TripDetectionState", "DeviceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CarPosAPI.Data.Entities.BluetoothSearch", b =>
+                {
+                    b.Navigation("Sightings");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CarPosAPI.Dtos;
 using CarPosAPI.Options;
+using CarPosAPI.Services.Bluetooth;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -49,6 +50,7 @@ internal sealed class StatusIngestPipeline : IStatusIngestPipeline
     private readonly IPayloadCryptoService _crypto;
     private readonly DeviceStatusValidator _validator;
     private readonly IDeviceStatusWriter _writer;
+    private readonly IBluetoothTrackerSync _bluetooth;
     private readonly MqttConnectionState _state;
     private readonly IngestOptions _options;
     private readonly ILogger<StatusIngestPipeline> _logger;
@@ -59,6 +61,7 @@ internal sealed class StatusIngestPipeline : IStatusIngestPipeline
     /// <param name="crypto">Envelope decryptor.</param>
     /// <param name="validator">Validates and classifies the decrypted payload.</param>
     /// <param name="writer">Persists the event and the online time.</param>
+    /// <param name="bluetooth">Acts on what the message says about Bluetooth devices.</param>
     /// <param name="state">Shared counters for health reporting.</param>
     /// <param name="options">Retry configuration.</param>
     /// <param name="logger">Structured logger (device ids and reasons only).</param>
@@ -68,6 +71,7 @@ internal sealed class StatusIngestPipeline : IStatusIngestPipeline
         IPayloadCryptoService crypto,
         DeviceStatusValidator validator,
         IDeviceStatusWriter writer,
+        IBluetoothTrackerSync bluetooth,
         MqttConnectionState state,
         IOptions<IngestOptions> options,
         ILogger<StatusIngestPipeline> logger)
@@ -77,6 +81,7 @@ internal sealed class StatusIngestPipeline : IStatusIngestPipeline
         _crypto = crypto;
         _validator = validator;
         _writer = writer;
+        _bluetooth = bluetooth;
         _state = state;
         _options = options.Value;
         _logger = logger;
@@ -163,7 +168,16 @@ internal sealed class StatusIngestPipeline : IStatusIngestPipeline
 
         foreach (ValidatedDeviceStatus status in validated)
         {
-            bool stored = await TryWriteWithRetryAsync(device.Id, deviceId, status, cancellationToken);
+            // Two steps, each retried on its own, so a failing second one does not store the
+            // event of the first again.
+            bool stored = await TryWithRetryAsync(
+                    deviceId,
+                    token => _writer.WriteAsync(device.Id, status, token),
+                    cancellationToken)
+                && await TryWithRetryAsync(
+                    deviceId,
+                    token => _bluetooth.HandleAsync(device.Id, status, token),
+                    cancellationToken);
             if (!stored)
             {
                 // Nothing is acknowledged, so the broker redelivers the whole message —
@@ -179,27 +193,25 @@ internal sealed class StatusIngestPipeline : IStatusIngestPipeline
     }
 
     /// <summary>
-    /// Writes one status with the same bounded exponential retry as position ingest.
+    /// Runs one step with the same bounded exponential retry as position ingest.
     /// A PostgreSQL integrity violation (SQLSTATE class 23 — say, the device row was
     /// deleted mid-flight) would fail the same way on every redelivery, so it is
     /// dropped as poison; anything else is worth redelivering.
     /// </summary>
-    /// <param name="deviceRowId">Database id of the device row.</param>
     /// <param name="deviceId">MQTT device id, for logging only.</param>
-    /// <param name="status">The validated message.</param>
+    /// <param name="step">The step; may be run more than once.</param>
     /// <param name="cancellationToken">Application shutdown token.</param>
     /// <returns>False only when the database stayed unavailable and the message must be redelivered.</returns>
-    private async Task<bool> TryWriteWithRetryAsync(
-        Guid deviceRowId,
+    private async Task<bool> TryWithRetryAsync(
         string deviceId,
-        ValidatedDeviceStatus status,
+        Func<CancellationToken, Task> step,
         CancellationToken cancellationToken)
     {
         for (int attempt = 1; attempt <= _options.DbRetryCount; attempt++)
         {
             try
             {
-                await _writer.WriteAsync(deviceRowId, status, cancellationToken);
+                await step(cancellationToken);
                 return true;
             }
             catch (PostgresException exception) when (exception.SqlState.StartsWith("23", StringComparison.Ordinal))
@@ -244,7 +256,7 @@ internal sealed class StatusIngestPipeline : IStatusIngestPipeline
     {
         if (status.Event is null)
         {
-            _logger.LogDebug("Device {DeviceId}: online", deviceId);
+            _logger.LogDebug("Device {DeviceId}: {What}", deviceId, status.IsOnline ? "online" : "bluetooth");
             return;
         }
 

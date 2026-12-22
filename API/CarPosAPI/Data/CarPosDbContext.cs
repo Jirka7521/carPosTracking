@@ -29,6 +29,15 @@ public sealed class CarPosDbContext : DbContext
     /// <summary>Each device's history: offline and why, notable restarts, wakes and motion steps.</summary>
     public DbSet<DeviceEvent> DeviceEvents => Set<DeviceEvent>();
 
+    /// <summary>The Bluetooth devices each tracker recognises.</summary>
+    public DbSet<BluetoothDevice> BluetoothDevices => Set<BluetoothDevice>();
+
+    /// <summary>Every search a tracker made for its known Bluetooth devices.</summary>
+    public DbSet<BluetoothSearch> BluetoothSearches => Set<BluetoothSearch>();
+
+    /// <summary>Which known devices answered which search.</summary>
+    public DbSet<BluetoothSighting> BluetoothSightings => Set<BluetoothSighting>();
+
     /// <summary>Dashboard accounts.</summary>
     public DbSet<User> Users => Set<User>();
 

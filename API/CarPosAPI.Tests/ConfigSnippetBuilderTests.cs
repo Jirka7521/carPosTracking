@@ -59,7 +59,10 @@ public sealed class ConfigSnippetBuilderTests
         MotionStopWaitSeconds: 1200,
         MovingIntervalSeconds: 15,
         MovingSleepBetween: true,
-        MovingFixTimeoutSeconds: 120);
+        MovingFixTimeoutSeconds: 120,
+        BluetoothEnabled: false,
+        BluetoothIntervalSeconds: 900,
+        BluetoothSearchSeconds: 45);
 
     /// <summary>
     /// Every constant <see cref="ConfigSnippetBuilder"/> rewrites, paired with the
