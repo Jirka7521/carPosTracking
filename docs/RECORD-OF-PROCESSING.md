@@ -1,6 +1,6 @@
 # Record of Processing Activities (GDPR Art. 30)
 
-**carPosTracking** — a non-commercial personal test project. Version `2026-11-16.2`.
+**carPosTracking** — a non-commercial personal test project. Version `2026-12-22`.
 
 > Art. 30(5) exempts organisations under 250 people from keeping this record *unless* the
 > processing is "not occasional" or involves data on a large scale. Continuous vehicle
@@ -50,6 +50,20 @@
 | **Third-country transfers** | Google LLC and Cloudflare, Inc. (USA) — EU–US Data Privacy Framework |
 | **Retention** | **Indefinite.** No automatic deletion. Erased on user request: per device (`DELETE /api/devices/{id}/positions`, which takes the connection history over the same range with it) or by account deletion. Retention is bounded by purpose rather than by a timer: reviewing history is the purpose, so it is kept while the account holder wants it, and the erasure controls are immediate and unconditional. Stated in the policy at `/privacy`. |
 | **Security measures** | End-to-end encryption device→backend (RSA-3072-OAEP-SHA256 + AES-256-GCM per message); device private keys encrypted at rest under a master key; coordinates never logged; per-request re-authorisation against the caller's access grant; invisible devices answer 404 not 403 |
+
+### B1. Known Bluetooth devices
+
+| | |
+|---|---|
+| **Purpose** | Tell whether somebody the account holder knows is in the vehicle when it moves, warn when nobody is, and show on each trip who was there |
+| **Data subjects** | Owners of the devices added (often family members without an account); the users who add them; for the minutes of a pairing, owners of Bluetooth devices near the vehicle |
+| **Controller split** | As activity B: for other people's devices the account holder is the controller and tells them |
+| **Categories of data** | The device's name (free text), kind and protection level; who added, renamed or removed it and when; the time, trigger and result of every search, including which device was found — **presence of a person in the vehicle at a time**. Not held: the Bluetooth address and pairing keys, which stay in the tracker. |
+| **Legal basis** | Art. 6(1)(b) contract — optional, and used only by a user who adds a device |
+| **Recipients** | Users granted permanent access to that device. Never shown through temporary share links. |
+| **Third-country transfers** | Cloudflare as TLS terminator (USA) — EU–US Data Privacy Framework |
+| **Retention** | Searches as the device history of activity B: no automatic deletion, erased with the positions over the same range. A removed device's name stays so that past trips remain readable, until the tracker is deleted. On account deletion the "added by" reference is nulled. |
+| **Security measures** | Pairing only from a session a user with the settings permission starts, confirmed by comparing a code where the device can show one; commands to the tracker are signed and cannot be replayed; the strangers' devices a pairing scan sees are kept in memory only, shown only to the person pairing, never stored or logged |
 
 ### B2. Trips and journeys
 

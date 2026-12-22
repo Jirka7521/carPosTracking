@@ -3,11 +3,11 @@
 // and the Events tab.
 //
 // The API stores what happened (an offline reason, a restart, a wake, a motion
-// step, a Bluetooth search or a change to the known devices) and how much it matters (the severity). Two things are left to the
-// dashboard, because only it knows "now": whether the device has come back since
-// it went offline, and whether a sleeping device is late. Both are answered here,
-// in one place, so the card in the grid and the header on the device page can
-// never disagree.
+// step, a Bluetooth search or a change to the known devices) and how much it
+// matters (the severity). Two things are left to the dashboard, because only it
+// knows "now": whether the device has come back since it went offline, and
+// whether a sleeping device is late. Both are answered here, in one place, so the
+// card in the grid and the header on the device page can never disagree.
 //
 // Tables below hold translation KEYS, not text, like every other label table in
 // utils/. They are reached through a constant, so their prefixes are listed in

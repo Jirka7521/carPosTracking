@@ -124,7 +124,7 @@ The choice is remembered in `localStorage` under `carpos.language`, the same `ca
 | [`src/i18n/format.ts`](src/i18n/format.ts) | the one place `Intl` is configured — dates and numbers |
 | `src/i18n/locales/<lang>/*.json` | the catalogues, one file per namespace |
 
-Eleven namespaces, following the route areas so a screen's strings sit together: `common` (buttons, units, weekdays, relative times, permissions), `auth`, `home`, `device` (the shell and the map / positions / charts tabs), `trips` (the Trips tab and its journeys), `settings` (device settings, config panels, firmware table), `schedule`, `profile`, `share` (temporary share links), `errors`, and `legal` (the privacy policy and the legal notice).
+Twelve namespaces, following the route areas so a screen's strings sit together: `common` (buttons, units, weekdays, relative times, permissions), `auth`, `home`, `device` (the shell and the map / positions / charts tabs), `trips` (the Trips tab and its journeys), `settings` (device settings, config panels, firmware table), `bluetooth` (known Bluetooth devices, pairing, who was in the car), `schedule`, `profile`, `share` (temporary share links), `errors`, and `legal` (the privacy policy and the legal notice).
 
 **Catalogues are bundled, not fetched.** There is no `i18next-http-backend` on purpose: anything fetched at runtime would have to have `BASE_PATH` prepended or it 404s behind the `/carPosFE` prefix while working perfectly at the root — see [Referring to an asset](#referring-to-an-asset), which is the same trap. Two small languages cost a few kB gzipped, and i18next is ready synchronously, so there is no loading gate and no flash of untranslated text.
 
