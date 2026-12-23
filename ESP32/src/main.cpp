@@ -2,6 +2,8 @@
 #include <cstdio>
 #include <functional>
 
+#include "bluetooth/BluetoothManager.h"
+#include "bluetooth/BluetoothStack.h"
 #include "config/Config.h"
 #include "crypto/AckCrypto.h"
 #include "crypto/PayloadCrypto.h"
@@ -53,6 +55,12 @@
 #include "wifi/WifiManager.h"
 
 static const char* TAG = "main";
+
+// Everything Bluetooth is started and reported over MQTT, and its searches end up in
+// the same event history as the status messages - without those it has no purpose.
+static constexpr bool kBluetoothActive = config::kBluetoothEnabled &&
+                                         config::kMqttEnabled &&
+                                         config::kStatusReportsEnabled;
 
 // Pretty-print the onboard sensor readings to the serial console, styled to sit
 // directly alongside GnssModule's GNSS/satellite debug blocks. Only called when
@@ -475,6 +483,25 @@ extern "C" void app_main(void) {
                                    BootJournal::resetCauseName());
   static ActivityReporter activity(statusPublisher, eventLog);
 
+  // Who is in the car: looks for the known Bluetooth devices while it moves, and
+  // pairs new ones when the dashboard asks. begin() is where it decides whether it
+  // can run at all; until then, and without a command key for good, every call below
+  // is a no-op. It subscribes, so it has to come before MqttClient::begin() too.
+  static BluetoothManager bluetooth(
+      mqtt, statusPublisher, eventLog, deviceClock, config::kDeviceId,
+      config::kBluetoothName, config::kCommandTopic,
+      config::kCommandPublicKeyPem, config::kBluetoothPairingTimeoutMs,
+      config::kBluetoothPairingLingerMs);
+  if (kBluetoothActive && bluetooth.begin()) {
+    presence.setGreetingSource(
+        [](uint32_t connection, CommandGreeting& greeting) {
+          return bluetooth.greet(connection, greeting);
+        });
+  } else {
+    // The radio's memory is set aside at link time. Nobody will need it.
+    BluetoothStack::releaseMemory();
+  }
+
   // The one place that knows which of the three opinions about this device's
   // settings wins - see the banner on SettingsSelector.
   static SettingsSelector selector(remoteSettings, remoteSchedule, deviceClock,
@@ -593,6 +620,7 @@ extern "C" void app_main(void) {
       return;
     }
     statusLeds.allOff();
+    bluetooth.stop();
     lowBattery.latch();  // the next wake re-checks before starting anything
     sleeper.sleepForLowBattery(kLowBatteryRecheckMs);
   };
@@ -682,6 +710,11 @@ extern "C" void app_main(void) {
       presence.service();
     }
 
+    // Commands from the dashboard and the end of a search do not wait for a fix.
+    if (kBluetoothActive) {
+      bluetooth.service(settings.motion().bluetooth(), motion);
+    }
+
     // Seed the clock from the poll that has just happened. Doing it here rather
     // than only after the acquire succeeds means the schedule starts being
     // evaluated the moment the receiver has a time, which on a cold boot can be
@@ -732,8 +765,9 @@ extern "C" void app_main(void) {
   // Whether this cycle ends in a deep sleep: the set in force says so - except
   // while checking, which never sleeps. The whole point of a check is to watch
   // the receiver, and sleeping would throw away the lock it has just acquired.
+  // Nor while a search or a pairing is running: sleep cuts the radio off.
   std::function<bool()> sleepsBetween = [&settings]() -> bool {
-    return !motion.isChecking() &&
+    return !motion.isChecking() && !bluetooth.busy() &&
            motion.activeMode(settings).sleepBetweenSends();
   };
 
@@ -744,6 +778,7 @@ extern "C" void app_main(void) {
     // now, so this takes the full shutdown path rather than the bare one.
     if (config::kPowerSwitchEnabled && !powerSwitch.isRunRequested()) {
       statusLeds.allOff();
+      bluetooth.stop();
       sleeper.sleepUntilExternalWake();
     }
 
@@ -751,6 +786,9 @@ extern "C" void app_main(void) {
     // found at boot or by the previous cycle - before spending an acquire.
     if (config::kStatusReportsEnabled) {
       presence.service();
+    }
+    if (kBluetoothActive) {
+      bluetooth.service(settings.motion().bluetooth(), motion);
     }
     cutOffIfBatteryLow();
 
@@ -809,6 +847,7 @@ extern "C" void app_main(void) {
     // from a cycle the operator has already ended.
     if (config::kPowerSwitchEnabled && !powerSwitch.isRunRequested()) {
       statusLeds.allOff();
+      bluetooth.stop();
       sleeper.sleepUntilExternalWake();
     }
 
@@ -1055,6 +1094,11 @@ extern "C" void app_main(void) {
         motion.takeCheckAnchor(anchorUs);
       }
 
+      // After evaluate(), so a trip that has just ended starts no more searches.
+      if (kBluetoothActive) {
+        bluetooth.service(settings.motion().bluetooth(), motion);
+      }
+
       const int64_t intervalUs  = cycleIntervalUs();
       const int64_t remainingUs = intervalUs - (esp_timer_get_time() - anchorUs);
 
@@ -1103,6 +1147,15 @@ extern "C" void app_main(void) {
         }
       }
 
+      // ...nor past the next look for a Bluetooth command or a finished search.
+      if (kBluetoothActive) {
+        const int64_t pollUs =
+            static_cast<int64_t>(config::kBluetoothPollMs) * 1000LL;
+        if (pollUs < chunkUs) {
+          chunkUs = pollUs;
+        }
+      }
+
       // ...nor past the end of a motion window, so the evaluate() at the top of
       // the next pass closes a check or a trip on time.
       const int64_t windowMs = motion.msUntilDeadline();
@@ -1131,6 +1184,7 @@ extern "C" void app_main(void) {
       // ---- Checkpoint 3: switched off while waiting out the interval? -------
       if (config::kPowerSwitchEnabled && !powerSwitch.isRunRequested()) {
         statusLeds.allOff();
+        bluetooth.stop();
         sleeper.sleepUntilExternalWake();
       }
 
@@ -1212,6 +1266,13 @@ extern "C" void app_main(void) {
         }
       }
 
+      // ...and at the next search for known Bluetooth devices, for the same price.
+      const int64_t untilSearchMs =
+          bluetooth.msUntilNextSearch(settings.motion().bluetooth());
+      if (untilSearchMs >= 0 && untilSearchMs * 1000LL < remainingUs) {
+        remainingUs = untilSearchMs * 1000LL;
+      }
+
       if (remainingUs < minSleepUs) {
         remainingUs = minSleepUs;
       }
@@ -1223,6 +1284,7 @@ extern "C" void app_main(void) {
       // wake source; on a trip it is not - a moving car would trip it at once,
       // turning every timed sleep into an instant reboot.
       motion.prepareForSleep(sleepMs);
+      bluetooth.prepareForSleep(sleepMs);
       sleeper.sleepFor(sleepMs, motion.sleepWakeSteps(settings));
     }
 

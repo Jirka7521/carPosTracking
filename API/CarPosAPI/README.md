@@ -1091,6 +1091,9 @@ always safe to call — a device already in the field keeps working.
 | `kConfigTopic` | `devices/<deviceId>/config` |
 | `kAckTopic` | `devices/<deviceId>/ack` |
 | `kAckEnabled` | `true` only when an ack public key is on file, otherwise `false` |
+| `kCommandTopic` | `devices/<deviceId>/cmd` |
+| `kCommandPublicKeyPem` | public half of the device's Bluetooth command key |
+| `kBluetoothEnabled` | `true` only when that key exists, otherwise `false` |
 | `kMqttBrokerUri` | `Mqtt:BrokerUri` — **replace by hand** if that address is container-internal |
 | `kDefault*`, `kFixAcquireTimeoutSeconds`, `kSdMaxQueuedFixes`, `kRetry*Hours` | the device's **current** settings revision, so a freshly flashed tracker is already right before the broker replays its config |
 | `kMin*` / `kMax*` clamps | `DeviceConfigRules` — the same numbers this API validates against |
@@ -1638,8 +1641,10 @@ A tracker can recognise up to 15 phones, watches and tags
 regularly while it drives, and reports every search. The dashboard shows who was in the
 car on each trip, and a red alert when nobody known was.
 
-> **The firmware side is not released yet.** Until a tracker announces itself with a
-> `cmd_nonce`, `setup` stays `needsFirmware` and pairing answers `bluetoothNotReady`.
+> **Needs firmware with Bluetooth, and motion wake on.** Until a tracker announces itself
+> with a `cmd_nonce`, `setup` stays `needsFirmware` and pairing answers
+> `bluetoothNotReady`. The device side is described in the
+> [firmware README](../../ESP32/README.md#known-bluetooth-devices).
 
 **Where the pairing lives.** The pairing key and the Bluetooth address stay in the
 tracker's own flash. This database holds the name, the category, who added it and the

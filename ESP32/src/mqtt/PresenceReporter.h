@@ -34,13 +34,16 @@
 //  wakes up, and a new connection is noticed by its counter changing.
 //
 //  Best effort throughout: an online message that cannot be delivered is
-//  logged and dropped. Nothing here may delay a sleep or a report for long -
-//  the publish timeout and EventLog's flush budget bound every call.
+//  logged and dropped - unless it carries a greeting, see setGreetingSource().
+//  Nothing here may delay a sleep or a report for long - the publish timeout and
+//  EventLog's flush budget bound every call.
 // =============================================================================
 
 #include <cstdint>
+#include <functional>
 
 #include "events/EventLog.h"
+#include "mqtt/CommandGreeting.h"
 #include "mqtt/MqttClient.h"
 #include "mqtt/OfflineReason.h"
 #include "mqtt/StatusPublisher.h"
@@ -48,11 +51,21 @@
 
 class PresenceReporter {
  public:
+  // Fills in what "online" adds for connection number `connection`; false when the
+  // device takes no commands.
+  using GreetingSource =
+      std::function<bool(uint32_t connection, CommandGreeting& greeting)>;
+
   // Borrows `mqtt`, `publisher` and `log` (all must outlive this object).
   //   resetReason : this boot's reset cause, sent with the first online
   //                 message (a string with static lifetime, or nullptr)
   PresenceReporter(MqttClient& mqtt, StatusPublisher& publisher, EventLog& log,
                    const char* resetReason);
+
+  // Have every online message carry a greeting from `source`. Such a message is
+  // repeated until it is confirmed, not dropped: without the greeting the server
+  // cannot send this connection a single command.
+  void setGreetingSource(GreetingSource source);
 
   // Drain the event backlog, then announce "online" if the client has connected
   // since the last announcement. Cheap when there is nothing to do - a few
@@ -83,6 +96,10 @@ class PresenceReporter {
 
   // MqttClient::connectCount() at the last announcement; 0 = none yet.
   uint32_t announcedCount_;
+
+  GreetingSource greet_;
+  bool           greetingLost_;    // the announcement was not confirmed
+  int64_t        nextGreetingUs_;  // esp_timer clock; meaningful while lost
 
   // Last known battery percent for the goodbye; -1 = unknown.
   int batteryPct_;

@@ -33,6 +33,7 @@ src/
 │                power switch, deep sleep, boot journal
 ├── sensors/     ADXL345 accelerometer + peak tracking
 ├── motion/      MotionTracker — motion-wake state machine, reports each transition
+├── bluetooth/   known Bluetooth devices: signed commands, pairing, searches, NVS store
 ├── events/      wake / motion / offline events: when to record, SD-backed delivery
 ├── sdcard/      SD store-and-forward: fix queue, retry queue, index, forwarder
 ├── settings/    remote settings (codec / store / applier) and schedules
@@ -55,6 +56,7 @@ pio run                 # compile — the only automated check (test/ is empty)
 pio run -t upload       # flash
 pio device monitor      # serial @ 115200
 pio run -t fullclean    # needed after partition / flash-size changes
+pio run -t erase        # once, when the partition table itself changed (loses Bluetooth pairings)
 ```
 
 - `pio` is often not on the shell PATH (the VS Code extension doesn't add it); use
@@ -102,11 +104,17 @@ pio run -t fullclean    # needed after partition / flash-size changes
 
 ## Gotchas
 
-- **Flash is tight.** `firmware.bin` is already over 1 MB of the 1.5 MB app partition
-  (WiFi + mbedTLS for `wss://`). Check the size line `pio run` prints after every change.
-  The partition table is set by `board_build.partitions` in `platformio.ini` —
-  PlatformIO ignores `CONFIG_PARTITION_TABLE_*` in sdkconfig. Size tuning lives in
+- **Instruction RAM is tight**, flash no longer is (one 3.9 MB app slot, see
+  [partitions.csv](partitions.csv)). A linker error `iram0_0_seg overflowed` means a new
+  `IRAM_ATTR` or an sdkconfig option put too much there. The partition table is set by
+  `board_build.partitions` in `platformio.ini` — PlatformIO ignores
+  `CONFIG_PARTITION_TABLE_*` in sdkconfig. Size tuning lives in
   [sdkconfig.defaults](sdkconfig.defaults).
+- **Bluetooth uses two private Bluedroid functions** and mirrors Bluedroid's NVS blobs
+  (`BluetoothStack.cpp`, `BondVault.cpp`). Check both against the sources before touching
+  the platform version.
+- **The radio is up only while a job runs**, on `BluetoothWorker`'s task. Sealing and
+  publishing stay on the main task; a job hands its result over when it has ended.
 - **Nano printf** (`CONFIG_NEWLIB_NANO_FORMAT`): limited `%ll` and float width /
   precision. Keep format strings simple.
 - **Deep sleep reboots** — `app_main()` runs again from the top on every wake; nothing on

@@ -49,6 +49,10 @@ export const PARAMETER_ORIGINS: Readonly<Record<string, ParameterOrigin>> = {
   kMqttUsername: 'device',
   kMqttClientId: 'device',
   kReceiverPublicKeyPem: 'device',
+  kCommandTopic: 'device',
+  kCommandPublicKeyPem: 'device',
+  // Rendered from whether the server holds a command key for this device.
+  kBluetoothEnabled: 'device',
   // Rendered from whether an ack key has been imported for this device.
   kAckEnabled: 'device',
 
@@ -81,6 +85,9 @@ export const PARAMETER_ORIGINS: Readonly<Record<string, ParameterOrigin>> = {
   kDefaultMovingSendIntervalSeconds: 'remote',
   kDefaultMovingSleepBetweenSends: 'remote',
   kDefaultMovingFixTimeoutSeconds: 'remote',
+  kDefaultBluetoothSearchEnabled: 'remote',
+  kDefaultBluetoothIntervalSeconds: 'remote',
+  kDefaultBluetoothSearchSeconds: 'remote',
 }
 
 // Headings the config file does not supply itself.

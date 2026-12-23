@@ -71,6 +71,9 @@ internal sealed class ConfigSnippetBuilder
     /// <summary>Suffix of the per-device status topic (status messages and the Last Will).</summary>
     private const string StatusTopicSuffix = "/status";
 
+    /// <summary>Suffix of the topic the tracker receives signed Bluetooth commands on.</summary>
+    private const string CommandTopicSuffix = "/cmd";
+
     /// <summary>Indent of a continued C string literal, matching the firmware's style.</summary>
     private const string LiteralIndent = "    ";
 
@@ -123,6 +126,14 @@ internal sealed class ConfigSnippetBuilder
         return TopicPrefix + deviceId + StatusTopicSuffix;
     }
 
+    /// <summary>Builds the Bluetooth command topic for a device.</summary>
+    /// <param name="deviceId">The device's MQTT identity.</param>
+    /// <returns>The topic the firmware takes commands on, e.g. <c>devices/GNSS01/cmd</c>.</returns>
+    public string CommandTopicFor(string deviceId)
+    {
+        return TopicPrefix + deviceId + CommandTopicSuffix;
+    }
+
     /// <summary>Renders the complete, ready-to-build <c>Config.h</c>.</summary>
     /// <param name="deviceId">The device's MQTT identity.</param>
     /// <param name="brokerUri">Broker URI the API is configured against.</param>
@@ -134,6 +145,10 @@ internal sealed class ConfigSnippetBuilder
     /// the device alone, precisely so that no device secret can ever travel in this
     /// file — which is re-readable through the provisioning endpoint and lands on
     /// the operator's clipboard.
+    /// </param>
+    /// <param name="commandPublicKeyPem">
+    /// Public half of the key this server signs the device's Bluetooth commands with, or
+    /// null for a device registered before Bluetooth and not set up for it since.
     /// </param>
     /// <param name="settings">
     /// The device's current remote settings, rendered as the compile-time defaults.
@@ -149,6 +164,7 @@ internal sealed class ConfigSnippetBuilder
         string publicKeyPem,
         string publicKeyFingerprint,
         string? ackPublicKeyFingerprint,
+        string? commandPublicKeyPem,
         DeviceConfigValuesDto settings,
         DateTime generatedAtUtc)
     {
@@ -205,6 +221,18 @@ internal sealed class ConfigSnippetBuilder
         writer.InsertCommentAbove("kReceiverPublicKeyPem", BuildKeyFingerprintNote(publicKeyFingerprint));
         writer.SetMultiLineLiteral("kReceiverPublicKeyPem", BuildPemLiteral(publicKeyPem));
 
+        // --- Known Bluetooth devices ------------------------------------------
+        // The firmware obeys only what this key has signed, so without one the feature is
+        // rendered off rather than left on and deaf. The key literal then keeps the
+        // template's placeholder, which nothing reads.
+        writer.SetString("kCommandTopic", CommandTopicFor(deviceId));
+        writer.SetBool("kBluetoothEnabled", !string.IsNullOrWhiteSpace(commandPublicKeyPem));
+
+        if (!string.IsNullOrWhiteSpace(commandPublicKeyPem))
+        {
+            writer.SetMultiLineLiteral("kCommandPublicKeyPem", BuildPemLiteral(commandPublicKeyPem));
+        }
+
         // --- Defaults: what this device is running now -------------------------
         writer.SetNumber("kDefaultSendIntervalSeconds", Number(settings.IntervalSeconds));
         writer.SetBool("kDefaultSleepBetweenSends", settings.SleepBetween);
@@ -232,6 +260,9 @@ internal sealed class ConfigSnippetBuilder
         writer.SetNumber("kDefaultMovingSendIntervalSeconds", Number(settings.MovingIntervalSeconds));
         writer.SetBool("kDefaultMovingSleepBetweenSends", settings.MovingSleepBetween);
         writer.SetNumber("kDefaultMovingFixTimeoutSeconds", Number(settings.MovingFixTimeoutSeconds));
+        writer.SetBool("kDefaultBluetoothSearchEnabled", settings.BluetoothEnabled);
+        writer.SetNumber("kDefaultBluetoothIntervalSeconds", Number(settings.BluetoothIntervalSeconds));
+        writer.SetNumber("kDefaultBluetoothSearchSeconds", Number(settings.BluetoothSearchSeconds));
 
         // --- Bounds: rendered from the API's own rules -------------------------
         // This removes the hand-sync the firmware's comment asks for ("if you change
@@ -258,6 +289,10 @@ internal sealed class ConfigSnippetBuilder
         writer.SetNumber("kMaxMotionWakeWaitSeconds", Number(DeviceConfigRules.MaxMotionWakeWaitSeconds));
         writer.SetNumber("kMinMotionStopWaitSeconds", Number(DeviceConfigRules.MinMotionStopWaitSeconds));
         writer.SetNumber("kMaxMotionStopWaitSeconds", Number(DeviceConfigRules.MaxMotionStopWaitSeconds));
+        writer.SetNumber("kMinBluetoothIntervalSeconds", Number(DeviceConfigRules.MinBluetoothIntervalSeconds));
+        writer.SetNumber("kMaxBluetoothIntervalSeconds", Number(DeviceConfigRules.MaxBluetoothIntervalSeconds));
+        writer.SetNumber("kMinBluetoothSearchSeconds", Number(DeviceConfigRules.MinBluetoothSearchSeconds));
+        writer.SetNumber("kMaxBluetoothSearchSeconds", Number(DeviceConfigRules.MaxBluetoothSearchSeconds));
 
         // Last, so it sits above the template's own header rather than inside it: the
         // firmware file opens by explaining it is the committed example, which is no

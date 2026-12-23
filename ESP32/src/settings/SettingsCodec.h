@@ -14,7 +14,9 @@
 //        "motion": { "enabled": true, "threshold_mg": 188, "speed_kmph": 3,
 //                    "wake_wait_s": 600, "stop_wait_s": 900,
 //                    "moving": { "interval_s": 30, "sleep_between": false,
-//                                "fix_timeout_s": 180 } } }
+//                                "fix_timeout_s": 180 },
+//                    "bluetooth": { "enabled": true, "interval_s": 600,
+//                                   "search_s": 60 } } }
 //
 //  interval_s, sleep_between and fix_timeout_s at the top level are the STANDBY
 //  set; "motion.moving" is the same three again for while the car is driving.
@@ -111,6 +113,10 @@ class SettingsCodec {
   static void encodeMotion(cJSON* root, const MotionSettings& motion);
   static bool decodeMotion(const cJSON* root, MotionSettings& motion);
 
+  // The "bluetooth" object inside "motion", with the same contract.
+  static void encodeBluetooth(cJSON* motion, const BluetoothSettings& bluetooth);
+  static bool decodeBluetooth(const cJSON* motion, BluetoothSettings& bluetooth);
+
   // Read one non-negative integer field into `out`. Returns true when the key
   // was present AND usable, which is what the caller counts to decide whether
   // the document said anything it understood. Factored out because the numeric
@@ -137,4 +143,6 @@ class SettingsCodec {
   static const char* const kWakeWaitKey;
   static const char* const kStopWaitKey;
   static const char* const kMovingKey;
+  static const char* const kBluetoothKey;
+  static const char* const kSearchKey;
 };

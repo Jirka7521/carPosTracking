@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using CarPosAPI.Dtos;
+using CarPosAPI.Services.Bluetooth;
 using CarPosAPI.Services.Provisioning;
 
 namespace CarPosAPI.Tests;
@@ -95,6 +96,7 @@ public sealed class ConfigSnippetBuilderTests
         // The Last Will names this topic, so a miss here is worse than misrouted
         // status messages: Mosquitto may refuse the CONNECT outright.
         ("kStatusTopic", "\"devices/GNSS01/status\""),
+        ("kCommandTopic", "\"devices/GNSS01/cmd\""),
         ("kMqttBrokerUri", $"\"{BrokerUri}\""),
         ("kMqttUsername", "\"GNSS01\""),
         ("kMqttClientId", "\"GNSS01\""),
@@ -126,6 +128,9 @@ public sealed class ConfigSnippetBuilderTests
         ("kDefaultMovingSendIntervalSeconds", "15"),
         ("kDefaultMovingSleepBetweenSends", "true"),
         ("kDefaultMovingFixTimeoutSeconds", "120"),
+        ("kDefaultBluetoothSearchEnabled", "false"),
+        ("kDefaultBluetoothIntervalSeconds", "900"),
+        ("kDefaultBluetoothSearchSeconds", "45"),
 
         // Bounds, read from the API's own rules rather than repeated as literals —
         // what is being checked here is that the anchor matched at all, not that
@@ -149,6 +154,10 @@ public sealed class ConfigSnippetBuilderTests
         ("kMaxMotionWakeWaitSeconds", $"{DeviceConfigRules.MaxMotionWakeWaitSeconds}"),
         ("kMinMotionStopWaitSeconds", $"{DeviceConfigRules.MinMotionStopWaitSeconds}"),
         ("kMaxMotionStopWaitSeconds", $"{DeviceConfigRules.MaxMotionStopWaitSeconds}"),
+        ("kMinBluetoothIntervalSeconds", $"{DeviceConfigRules.MinBluetoothIntervalSeconds}"),
+        ("kMaxBluetoothIntervalSeconds", $"{DeviceConfigRules.MaxBluetoothIntervalSeconds}"),
+        ("kMinBluetoothSearchSeconds", $"{DeviceConfigRules.MinBluetoothSearchSeconds}"),
+        ("kMaxBluetoothSearchSeconds", $"{DeviceConfigRules.MaxBluetoothSearchSeconds}"),
     ];
 
     /// <summary>Builds a file for a real generated key, as the service does.</summary>
@@ -156,9 +165,11 @@ public sealed class ConfigSnippetBuilderTests
     /// Ack key on file, or null for a device that has none yet — the state every
     /// device is in immediately after <c>POST /api/devices</c>.
     /// </param>
+    /// <param name="commandPublicKeyPem">Bluetooth command key, or null for a device without one.</param>
     /// <returns>The rendered file and the PEM it was built from.</returns>
     private static (string Snippet, string PublicKeyPem) BuildSnippet(
-        string? ackPublicKeyFingerprint = null)
+        string? ackPublicKeyFingerprint = null,
+        string? commandPublicKeyPem = null)
     {
         string publicKeyPem = TestKeys.ReceiverKey.ExportSubjectPublicKeyInfoPem();
         ConfigSnippetBuilder builder = new ConfigSnippetBuilder();
@@ -168,6 +179,7 @@ public sealed class ConfigSnippetBuilderTests
             publicKeyPem,
             Fingerprint,
             ackPublicKeyFingerprint,
+            commandPublicKeyPem,
             s_settings,
             s_generatedAt);
         return (snippet, publicKeyPem);
@@ -182,6 +194,33 @@ public sealed class ConfigSnippetBuilderTests
         Assert.Equal("devices/GNSS01/config", builder.ConfigTopicFor(DeviceId));
         Assert.Equal("devices/GNSS01/ack", builder.AckTopicFor(DeviceId));
         Assert.Equal("devices/GNSS01/status", builder.StatusTopicFor(DeviceId));
+        Assert.Equal("devices/GNSS01/cmd", builder.CommandTopicFor(DeviceId));
+    }
+
+    [Fact]
+    public void SwitchesBluetoothOnTogetherWithItsCommandKey()
+    {
+        (string commandPublicKeyPem, string _) = BluetoothCommandKey.Generate();
+
+        (string snippet, string _) = BuildSnippet(commandPublicKeyPem: commandPublicKeyPem);
+
+        Assert.Contains("constexpr bool kBluetoothEnabled = true;", snippet, StringComparison.Ordinal);
+        string literal = snippet[snippet.IndexOf("kCommandPublicKeyPem[] =", StringComparison.Ordinal)..];
+        foreach (string line in commandPublicKeyPem.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            Assert.Contains($"    \"{line}\\n\"", literal, StringComparison.Ordinal);
+        }
+
+        AssertNoPrivateKeyBlock(snippet);
+    }
+
+    [Fact]
+    public void SwitchesBluetoothOffForADeviceWithoutACommandKey()
+    {
+        // On but keyless, the tracker would subscribe, refuse every command and look broken.
+        (string snippet, string _) = BuildSnippet();
+
+        Assert.Contains("constexpr bool kBluetoothEnabled = false;", snippet, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -641,6 +680,7 @@ public sealed class ConfigSnippetBuilderTests
             crlfPem,
             Fingerprint,
             AckFingerprint,
+            null,
             s_settings,
             s_generatedAt);
 

@@ -172,6 +172,7 @@ internal sealed class DeviceProvisioningService : IDeviceProvisioningService
             publicKeyPem,
             fingerprint,
             null,
+            commandPublicKeyPem,
             s_factoryDefaults,
             DateTime.UtcNow);
 
@@ -212,6 +213,7 @@ internal sealed class DeviceProvisioningService : IDeviceProvisioningService
                 candidate.DisplayName,
                 candidate.PublicKeyPem,
                 candidate.AckPublicKeyPem,
+                candidate.CommandPublicKeyPem,
                 context.DeviceConfigVersions
                     .Where(revision => revision.DeviceId == candidate.Id
                         && revision.Version == candidate.ConfigVersion)
@@ -262,6 +264,7 @@ internal sealed class DeviceProvisioningService : IDeviceProvisioningService
             description.PublicKeyPem,
             fingerprint,
             ackFingerprint,
+            description.CommandPublicKeyPem,
             description.Settings ?? s_factoryDefaults,
             DateTime.UtcNow);
 

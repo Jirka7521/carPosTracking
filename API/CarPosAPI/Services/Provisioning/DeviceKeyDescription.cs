@@ -14,6 +14,10 @@ namespace CarPosAPI.Services.Provisioning;
 /// by construction — the ack private key is never stored server-side — so widening
 /// the projection to include it does not weaken the guarantee this type exists for.
 /// </param>
+/// <param name="CommandPublicKeyPem">
+/// Public half of the key its Bluetooth commands are signed with, or null for a device not
+/// set up for Bluetooth.
+/// </param>
 /// <param name="Settings">
 /// The values of the revision the device is meant to be running, fetched in the same
 /// round trip by a correlated subquery so the rendered file's compile-time defaults
@@ -25,4 +29,5 @@ internal sealed record DeviceKeyDescription(
     string? DisplayName,
     string? PublicKeyPem,
     string? AckPublicKeyPem,
+    string? CommandPublicKeyPem,
     Dtos.DeviceConfigValuesDto? Settings);

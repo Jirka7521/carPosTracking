@@ -423,6 +423,8 @@ constexpr char kTelemetryTopic[] = "devices/GNSSXX";
 //      motion + reason  every step of the motion-wake state machine: "checking",
 //                       "activity", "motion_on", "moving", "no_motion",
 //                       "stopped", "motion_off"
+//      bluetooth +      one search for known Bluetooth devices: "found" (and which)
+//      reason           or "not_found" - see "Known Bluetooth devices" below
 //      Last Will        "connection_lost" - published BY THE BROKER when the
 //                       session dies without a clean DISCONNECT (crash, power
 //                       loss, lost link), about 1.5x kMqttKeepaliveSeconds later
@@ -1086,5 +1088,61 @@ constexpr bool kMotionWakeLowPowerSensor = true;
 constexpr int kMotionWakePin = kAdxlInt1Pin;
 static_assert(!kPowerSwitchEnabled || kMotionWakePin != kPowerSwitchPin,
               "the motion wake pin cannot be the power switch pin");
+
+// -----------------------------------------------------------------------------
+//  Known Bluetooth devices (who is in the car).
+//
+//  The device remembers up to 15 phones, watches and tags. When the accelerometer
+//  starts a check it looks for them, and again every interval for as long as the
+//  car moves, and records each search in the event history: who was found, or that
+//  nobody was. Needs motion wake - without it nothing says the car is moving.
+//
+//  Devices are added and removed only from the dashboard, with commands on the
+//  topic below. A command is acted on only when it carries the server's signature,
+//  which is checked against kCommandPublicKeyPem - so nobody who controls the
+//  broker can teach this device a phone of their own. The pairing keys stay in this
+//  chip's flash (NVS) and never leave it.
+//
+//  Both the broker ACL (READ on kCommandTopic) and the key are per device. The
+//  Config.h downloaded from the dashboard has them filled in; without a key the
+//  feature switches itself off and everything else runs as before.
+// -----------------------------------------------------------------------------
+constexpr bool kBluetoothEnabled = true;
+
+constexpr char kCommandTopic[] = "devices/GNSSXX/cmd";
+
+// The server's ECDSA P-256 PUBLIC key for this device's commands. Public, so it is
+// not a secret - but a wrong one means no command is ever obeyed.
+constexpr char kCommandPublicKeyPem[] =
+    "-----BEGIN PUBLIC KEY-----\n"
+    "Your server's command key here\n"
+    "-----END PUBLIC KEY-----\n";
+
+// The name a phone lists this device under in its own Bluetooth settings after
+// pairing. The device never advertises itself, so nobody else can see it.
+constexpr char kBluetoothName[] = "Car tracker";
+
+// Search defaults, for a device the dashboard has never told otherwise ("motion.
+// bluetooth" in the config document). The interval runs from the start of one
+// search to the start of the next, whether or not anybody was found; the search
+// time is how long one search looks before it reports "nobody". The first pass over
+// every known device is always finished, even when that takes a little longer.
+constexpr bool     kDefaultBluetoothSearchEnabled   = true;
+constexpr uint32_t kDefaultBluetoothIntervalSeconds = 600;
+constexpr uint32_t kMinBluetoothIntervalSeconds     = 60;
+constexpr uint32_t kMaxBluetoothIntervalSeconds     = 86400;  // 24 h
+constexpr uint32_t kDefaultBluetoothSearchSeconds   = 60;
+constexpr uint32_t kMinBluetoothSearchSeconds       = 10;
+constexpr uint32_t kMaxBluetoothSearchSeconds       = 300;
+
+// How long a pairing waits for the next step before giving up, and how long the
+// device then stays awake so that a second attempt does not have to wait for its
+// next wake-up. The first matches the API, which ends the session after 5 minutes.
+constexpr uint32_t kBluetoothPairingTimeoutMs = 300000;  // 5 minutes
+constexpr uint32_t kBluetoothPairingLingerMs  = 120000;  // 2 minutes
+
+// How often the awake device looks for a command while waiting out an interval -
+// the wait loop already wakes this often for the power switch.
+constexpr uint32_t kBluetoothPollMs = 1000;
 
 }  // namespace config
