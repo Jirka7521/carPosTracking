@@ -81,6 +81,7 @@ export function PrivacyPage() {
         <p>{t('privacy.sections.locationData.p2')}</p>
         <p>{t('privacy.sections.locationData.p3')}</p>
         <p>{t('privacy.sections.locationData.p4')}</p>
+        <p>{t('privacy.sections.locationData.p5')}</p>
       </section>
 
       <section className="legal-section">

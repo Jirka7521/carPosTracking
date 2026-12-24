@@ -12,8 +12,8 @@ namespace CarPosAPI.Dtos;
 /// other field by field. One shape means the diff is written once.
 ///
 /// <para>
-/// Flat on purpose: this is the dashboard's camelCase view, where a form with eight
-/// more inputs is easier to bind and to diff than a nested object. The device-facing,
+/// Flat on purpose: this is the dashboard's camelCase view, where a form with that many
+/// inputs is easier to bind and to diff than a nested object. The device-facing,
 /// nested shape is <see cref="DeviceMotionDocumentDto"/>; <c>DeviceMotionDocumentFactory</c>
 /// is the one place that translates between the two.
 /// </para>
@@ -33,6 +33,9 @@ namespace CarPosAPI.Dtos;
 /// <param name="MovingIntervalSeconds">Seconds between position reports while moving.</param>
 /// <param name="MovingSleepBetween">Deep-sleep and power the modem down between reports while moving.</param>
 /// <param name="MovingFixTimeoutSeconds">How long to chase a GNSS lock before giving up on a cycle, while moving.</param>
+/// <param name="BluetoothEnabled">Whether the device looks for its known Bluetooth devices when it moves.</param>
+/// <param name="BluetoothIntervalSeconds">Seconds between two searches while the vehicle is in use.</param>
+/// <param name="BluetoothSearchSeconds">The longest one search may take, in seconds.</param>
 public sealed record DeviceConfigValuesDto(
     int IntervalSeconds,
     bool SleepBetween,
@@ -48,4 +51,7 @@ public sealed record DeviceConfigValuesDto(
     int MotionStopWaitSeconds,
     int MovingIntervalSeconds,
     bool MovingSleepBetween,
-    int MovingFixTimeoutSeconds);
+    int MovingFixTimeoutSeconds,
+    bool BluetoothEnabled,
+    int BluetoothIntervalSeconds,
+    int BluetoothSearchSeconds);

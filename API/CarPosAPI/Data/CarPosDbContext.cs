@@ -29,6 +29,15 @@ public sealed class CarPosDbContext : DbContext
     /// <summary>Each device's history: offline and why, notable restarts, wakes and motion steps.</summary>
     public DbSet<DeviceEvent> DeviceEvents => Set<DeviceEvent>();
 
+    /// <summary>The Bluetooth devices each tracker recognises.</summary>
+    public DbSet<BluetoothDevice> BluetoothDevices => Set<BluetoothDevice>();
+
+    /// <summary>Every search a tracker made for its known Bluetooth devices.</summary>
+    public DbSet<BluetoothSearch> BluetoothSearches => Set<BluetoothSearch>();
+
+    /// <summary>Which known devices answered which search.</summary>
+    public DbSet<BluetoothSighting> BluetoothSightings => Set<BluetoothSighting>();
+
     /// <summary>Dashboard accounts.</summary>
     public DbSet<User> Users => Set<User>();
 
@@ -46,6 +55,9 @@ public sealed class CarPosDbContext : DbContext
 
     /// <summary>Temporary, account-less links onto a device's positions.</summary>
     public DbSet<ShareLink> ShareLinks => Set<ShareLink>();
+
+    /// <summary>The Bluetooth devices share links accept as proof of who is in the car.</summary>
+    public DbSet<ShareLinkBluetoothDevice> ShareLinkBluetoothDevices => Set<ShareLinkBluetoothDevice>();
 
     /// <summary>Open, single-use invitations to share a device with another account.</summary>
     public DbSet<AccessInvitation> AccessInvitations => Set<AccessInvitation>();
@@ -85,5 +97,9 @@ public sealed class CarPosDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CarPosDbContext).Assembly);
+
+        modelBuilder
+            .HasDbFunction(() => ShareZoneFunctions.Covers(default, default, default))
+            .HasName("share_zone_covers");
     }
 }

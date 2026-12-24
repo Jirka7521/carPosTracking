@@ -93,6 +93,11 @@ class MotionTracker {
   bool  isChecking() const { return enabled_ && state_ == State::Checking; }
   bool  isMoving() const { return enabled_ && state_ == State::Moving; }
 
+  // Whether the current check - or the trip it turned into - began with the
+  // accelerometer, i.e. with somebody touching the car, rather than with a power-on
+  // or a new setting. False while parked and after a timed sleep.
+  bool startedByAccelerometer() const { return startedByAccelerometer_; }
+
   // The reporting set in force: MOVING while checking or moving, STANDBY
   // otherwise - and always STANDBY while motion wake is off. The reference points
   // into `settings`, so re-ask after `settings` is reassigned.
@@ -155,4 +160,5 @@ class MotionTracker {
   int64_t checkStartedUs_;      // when the current or last check began
   bool    checkPublished_;      // this check's one report has gone out
   bool    checkAnchorPending_;  // a check just ended in STANDBY; see above
+  bool    startedByAccelerometer_;
 };

@@ -5,6 +5,7 @@ using CarPosAPI.Dtos;
 using CarPosAPI.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using NpgsqlTypes;
 
 namespace CarPosAPI.Services.Privacy;
 
@@ -292,29 +293,32 @@ internal sealed class DataExportService : IDataExportService
     /// <param name="cancellationToken">Cancels the query.</param>
     private async Task WriteShareLinksAsync(Utf8JsonWriter writer, int userId, CancellationToken cancellationToken)
     {
-        // Joined to devices so the export names the MQTT identity rather than an
-        // internal Guid, exactly as the grant and nickname projections do. The three
-        // secret columns are not selected.
+        // The device is read through the navigation so the export names the MQTT
+        // identity rather than an internal Guid, as the grant and nickname projections
+        // do. The three secret columns are not selected.
+        //
+        // Sorted BEFORE the projection, here and in every query below: EF cannot see
+        // through a record's constructor, so ordering by a property of the finished row
+        // is untranslatable and throws - which once failed the export for everybody.
         List<ShareLinkExportRow> links = await _context.ShareLinks
             .AsNoTracking()
             .Where(link => link.CreatedByUserId == userId)
-            .Join(
-                _context.Devices.AsNoTracking(),
-                link => link.DeviceId,
-                device => device.Id,
-                (link, device) => new ShareLinkExportRow(
-                    device.DeviceId,
-                    link.Label,
-                    link.ValidFrom,
-                    link.ValidUntil,
-                    link.Scope == ShareScope.FullTrack ? ShareScopeNames.FullTrack : ShareScopeNames.LatestOnly,
-                    link.IncludeSpeed,
-                    link.IncludeBattery,
-                    link.CreatedAt,
-                    link.RevokedAt,
-                    link.SuccessfulRedeems,
-                    link.LastAccessedAt))
             .OrderByDescending(link => link.CreatedAt)
+            .Select(link => new ShareLinkExportRow(
+                link.Device!.DeviceId,
+                link.Label,
+                link.ValidFrom,
+                link.ValidUntil,
+                link.Scope == ShareScope.FullTrack ? ShareScopeNames.FullTrack : ShareScopeNames.LatestOnly,
+                link.IncludeSpeed,
+                link.IncludeBattery,
+                link.CreatedAt,
+                link.RevokedAt,
+                link.SuccessfulRedeems,
+                link.LastAccessedAt,
+                link.RequireBluetooth,
+                link.BluetoothDevices.Select(choice => choice.BluetoothDeviceId).ToList(),
+                link.Zone))
             .ToListAsync(cancellationToken);
 
         writer.WriteStartArray("shareLinksCreated");
@@ -351,10 +355,56 @@ internal sealed class DataExportService : IDataExportService
                 writer.WriteNull("lastOpenedAtUtc");
             }
 
+            WriteShareConditions(writer, link);
+
             writer.WriteEndObject();
         }
 
         writer.WriteEndArray();
+    }
+
+    /// <summary>
+    /// Writes a link's two optional conditions: null where it has none. The zone is a place
+    /// this person drew on a map, so it is exported corner by corner.
+    /// </summary>
+    /// <param name="writer">The open JSON writer, inside the link's object.</param>
+    /// <param name="link">The link.</param>
+    private static void WriteShareConditions(Utf8JsonWriter writer, ShareLinkExportRow link)
+    {
+        if (link.RequireBluetooth)
+        {
+            writer.WriteStartArray("onlyWithBluetoothDeviceIds");
+
+            foreach (Guid bluetoothDeviceId in link.BluetoothDeviceIds)
+            {
+                writer.WriteStringValue(bluetoothDeviceId);
+            }
+
+            writer.WriteEndArray();
+        }
+        else
+        {
+            writer.WriteNull("onlyWithBluetoothDeviceIds");
+        }
+
+        if (link.Zone.HasValue)
+        {
+            writer.WriteStartArray("onlyInsideZone");
+
+            foreach (NpgsqlPoint corner in link.Zone.Value)
+            {
+                writer.WriteStartObject();
+                writer.WriteNumber("latitude", corner.Y);
+                writer.WriteNumber("longitude", corner.X);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        }
+        else
+        {
+            writer.WriteNull("onlyInsideZone");
+        }
     }
 
     /// <summary>
@@ -367,24 +417,19 @@ internal sealed class DataExportService : IDataExportService
     /// <param name="cancellationToken">Cancels the query.</param>
     private async Task WriteInvitationsAsync(Utf8JsonWriter writer, int userId, CancellationToken cancellationToken)
     {
-        // Joined to devices so the export names the MQTT identity rather than an
-        // internal Guid, as the share-link projection does. The token columns are not
-        // selected.
+        // Names the device by its MQTT identity, as the share-link projection does. The
+        // token columns are not selected.
         List<AccessInvitationExportRow> invitations = await _context.AccessInvitations
             .AsNoTracking()
             .Where(invitation => invitation.CreatedByUserId == userId)
-            .Join(
-                _context.Devices.AsNoTracking(),
-                invitation => invitation.DeviceId,
-                device => device.Id,
-                (invitation, device) => new AccessInvitationExportRow(
-                    device.DeviceId,
-                    invitation.CanDelete,
-                    invitation.CanShare,
-                    invitation.CanModifySettings,
-                    invitation.CreatedAt,
-                    invitation.ExpiresAt))
             .OrderByDescending(invitation => invitation.CreatedAt)
+            .Select(invitation => new AccessInvitationExportRow(
+                invitation.Device!.DeviceId,
+                invitation.CanDelete,
+                invitation.CanShare,
+                invitation.CanModifySettings,
+                invitation.CreatedAt,
+                invitation.ExpiresAt))
             .ToListAsync(cancellationToken);
 
         writer.WriteStartArray("invitationsMade");
@@ -405,8 +450,9 @@ internal sealed class DataExportService : IDataExportService
     }
 
     /// <summary>
-    /// Writes the configuration the caller authored: sampling profiles, schedule
-    /// rules, and the revision history entries stamped with their id.
+    /// Writes the configuration the caller authored: sampling profiles, each with the
+    /// weekly schedule rules that select it, and the revision history entries stamped
+    /// with their id. A rule records no author of its own, so it follows its profile.
     /// </summary>
     /// <param name="writer">The open JSON writer.</param>
     /// <param name="userId">The account being exported.</param>
@@ -423,6 +469,18 @@ internal sealed class DataExportService : IDataExportService
             .Where(profile => profile.CreatedByUserId == userId)
             .OrderBy(profile => profile.CreatedAt)
             .ToListAsync(cancellationToken);
+
+        // One query for all profiles rather than one per profile, in the order the
+        // schedule evaluates them.
+        List<DeviceConfigScheduleRule> scheduleRules = await _context.DeviceConfigScheduleRules
+            .AsNoTracking()
+            .Where(rule => _context.DeviceConfigProfiles.Any(
+                profile => profile.Id == rule.ProfileId && profile.CreatedByUserId == userId))
+            .OrderBy(rule => rule.Priority)
+            .ThenBy(rule => rule.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        ILookup<Guid, DeviceConfigScheduleRule> rulesByProfile = scheduleRules.ToLookup(rule => rule.ProfileId);
 
         writer.WriteStartArray("configurationProfilesAuthored");
 
@@ -446,8 +504,12 @@ internal sealed class DataExportService : IDataExportService
             writer.WriteNumber("movingIntervalSeconds", profile.MovingIntervalSeconds);
             writer.WriteBoolean("movingSleepBetween", profile.MovingSleepBetween);
             writer.WriteNumber("movingFixTimeoutSeconds", profile.MovingFixTimeoutSeconds);
+            writer.WriteBoolean("bluetoothEnabled", profile.BluetoothEnabled);
+            writer.WriteNumber("bluetoothIntervalSeconds", profile.BluetoothIntervalSeconds);
+            writer.WriteNumber("bluetoothSearchSeconds", profile.BluetoothSearchSeconds);
             writer.WriteString("createdAtUtc", profile.CreatedAt);
             writer.WriteString("updatedAtUtc", profile.UpdatedAt);
+            WriteScheduleRules(writer, rulesByProfile[profile.Id]);
             writer.WriteEndObject();
         }
 
@@ -480,8 +542,45 @@ internal sealed class DataExportService : IDataExportService
             writer.WriteNumber("movingIntervalSeconds", revision.MovingIntervalSeconds);
             writer.WriteBoolean("movingSleepBetween", revision.MovingSleepBetween);
             writer.WriteNumber("movingFixTimeoutSeconds", revision.MovingFixTimeoutSeconds);
+            writer.WriteBoolean("bluetoothEnabled", revision.BluetoothEnabled);
+            writer.WriteNumber("bluetoothIntervalSeconds", revision.BluetoothIntervalSeconds);
+            writer.WriteNumber("bluetoothSearchSeconds", revision.BluetoothSearchSeconds);
             writer.WriteString("source", revision.Source.ToString());
             writer.WriteString("createdAtUtc", revision.CreatedAt);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+    }
+
+    /// <summary>Writes the weekly schedule rules of one profile into its open object.</summary>
+    /// <param name="writer">The open JSON writer, positioned inside a profile object.</param>
+    /// <param name="rules">The profile's rules, in the order they are evaluated.</param>
+    private static void WriteScheduleRules(Utf8JsonWriter writer, IEnumerable<DeviceConfigScheduleRule> rules)
+    {
+        writer.WriteStartArray("scheduleRules");
+
+        foreach (DeviceConfigScheduleRule rule in rules)
+        {
+            writer.WriteStartObject();
+
+            // Weekday names rather than the stored bit mask: a person reads this file,
+            // and nothing in it would say that bit 0 is Sunday.
+            writer.WriteStartArray("daysUtc");
+            foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>())
+            {
+                if ((rule.DaysMaskUtc & (1 << (int)day)) != 0)
+                {
+                    writer.WriteStringValue(day.ToString());
+                }
+            }
+
+            writer.WriteEndArray();
+            writer.WriteNumber("startMinuteUtc", rule.StartMinuteUtc);
+            writer.WriteNumber("durationMinutes", rule.DurationMinutes);
+            writer.WriteNumber("priority", rule.Priority);
+            writer.WriteBoolean("isEnabled", rule.IsEnabled);
+            writer.WriteString("createdAtUtc", rule.CreatedAt);
             writer.WriteEndObject();
         }
 
@@ -513,20 +612,16 @@ internal sealed class DataExportService : IDataExportService
         List<DeviceExportRow> devices = await _context.Accesses
             .AsNoTracking()
             .Where(access => access.UserId == userId && access.IsActive && access.CanRead)
-            .Join(
-                _context.Devices,
-                access => access.DeviceId,
-                device => device.Id,
-                (access, device) => new DeviceExportRow(
-                    device.Id,
-                    device.DeviceId,
-                    device.DisplayName,
-                    device.IsActive,
-                    device.CreatedAt,
-                    device.LastSeenAt,
-                    device.LastOnlineAt,
-                    device.TrackingDeclarationAcceptedAt))
-            .OrderBy(device => device.DeviceId)
+            .OrderBy(access => access.Device!.DeviceId)
+            .Select(access => new DeviceExportRow(
+                access.Device!.Id,
+                access.Device.DeviceId,
+                access.Device.DisplayName,
+                access.Device.IsActive,
+                access.Device.CreatedAt,
+                access.Device.LastSeenAt,
+                access.Device.LastOnlineAt,
+                access.Device.TrackingDeclarationAcceptedAt))
             .ToListAsync(cancellationToken);
 
         long total = 0;
@@ -550,6 +645,7 @@ internal sealed class DataExportService : IDataExportService
             total += await WritePositionsAsync(writer, device.RowId, cancellationToken);
             await WriteStatusEventsAsync(writer, device.RowId, cancellationToken);
             await WriteTripsAsync(writer, device.RowId, cancellationToken);
+            await WriteBluetoothAsync(writer, device.RowId, userId, cancellationToken);
 
             writer.WriteEndObject();
         }
@@ -648,6 +744,94 @@ internal sealed class DataExportService : IDataExportService
             WriteNullableInt(writer, "batteryPct", deviceEvent.BatteryPct);
             WriteNullableInt(writer, "sleepSeconds", deviceEvent.SleepSeconds);
             writer.WriteString("detail", deviceEvent.Detail);
+            writer.WriteString("subjectName", deviceEvent.SubjectName);
+            writer.WriteString("previousName", deviceEvent.PreviousName);
+            writer.WriteEndObject();
+
+            written++;
+            if (written % FlushEveryRows == 0)
+            {
+                await writer.FlushAsync(cancellationToken);
+            }
+        }
+
+        writer.WriteEndArray();
+    }
+
+    /// <summary>
+    /// Writes one device's known Bluetooth devices and every search for them. Who added a
+    /// device is reduced to "you or somebody else": a co-user's name is their data, not the
+    /// requester's. There is no key and no address to leave out - this server has neither.
+    /// </summary>
+    /// <param name="writer">The open JSON writer, positioned inside a device object.</param>
+    /// <param name="deviceRowId">Internal device id to filter on.</param>
+    /// <param name="userId">The account being exported.</param>
+    /// <param name="cancellationToken">Cancels the queries and the write.</param>
+    /// <returns>Completes when both arrays are written.</returns>
+    private async Task WriteBluetoothAsync(
+        Utf8JsonWriter writer,
+        Guid deviceRowId,
+        int userId,
+        CancellationToken cancellationToken)
+    {
+        List<BluetoothDeviceExportRow> devices = await _context.BluetoothDevices
+            .AsNoTracking()
+            .Where(device => device.DeviceId == deviceRowId)
+            .OrderBy(device => device.AddedAt)
+            .Select(device => new BluetoothDeviceExportRow(
+                device.Id,
+                device.Name,
+                device.Category,
+                device.Protection,
+                device.AddedAt,
+                device.AddedByUserId == userId,
+                device.RemovedAt))
+            .ToListAsync(cancellationToken);
+
+        writer.WriteStartArray("knownBluetoothDevices");
+
+        foreach (BluetoothDeviceExportRow device in devices)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", device.Id);
+            writer.WriteString("name", device.Name);
+            writer.WriteString("category", device.Category);
+            writer.WriteString("protection", device.Protection);
+            writer.WriteString("addedAtUtc", device.AddedAt);
+            writer.WriteBoolean("addedByYou", device.AddedByYou);
+            WriteNullableDateTime(writer, "removedAtUtc", device.RemovedAt);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+
+        long written = 0;
+
+        writer.WriteStartArray("bluetoothSearches");
+
+        IAsyncEnumerable<BluetoothSearchExportRow> stream = _context.BluetoothSearches
+            .AsNoTracking()
+            .Where(search => search.DeviceId == deviceRowId)
+            .OrderBy(search => search.OccurredAt)
+            .ThenBy(search => search.Id)
+            .Select(search => new BluetoothSearchExportRow(
+                search.OccurredAt,
+                search.Trigger,
+                search.Sightings.Select(sighting => sighting.BluetoothDeviceId).ToList()))
+            .AsAsyncEnumerable();
+
+        await foreach (BluetoothSearchExportRow search in stream.WithCancellation(cancellationToken))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("occurredAtUtc", search.OccurredAt);
+            writer.WriteString("trigger", search.Trigger);
+            writer.WriteStartArray("foundDeviceIds");
+            foreach (Guid found in search.FoundDeviceIds)
+            {
+                writer.WriteStringValue(found);
+            }
+
+            writer.WriteEndArray();
             writer.WriteEndObject();
 
             written++;

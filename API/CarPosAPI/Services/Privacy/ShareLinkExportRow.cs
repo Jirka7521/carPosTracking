@@ -1,3 +1,5 @@
+using NpgsqlTypes;
+
 namespace CarPosAPI.Services.Privacy;
 
 /// <summary>
@@ -31,6 +33,12 @@ namespace CarPosAPI.Services.Privacy;
 /// <param name="RevokedAt">When it was withdrawn (UTC), or null.</param>
 /// <param name="SuccessfulRedeems">How many times it was opened successfully.</param>
 /// <param name="LastAccessedAt">When it was last opened successfully (UTC), or null.</param>
+/// <param name="RequireBluetooth">Whether one of the devices below had to be in the car.</param>
+/// <param name="BluetoothDeviceIds">
+/// Those devices, by the id <see cref="BluetoothDeviceExportRow"/> carries. Not by name: a
+/// name may have been changed by somebody else after this account lost access to the tracker.
+/// </param>
+/// <param name="Zone">The area a fix had to lie in, or null.</param>
 public sealed record ShareLinkExportRow(
     string DeviceId,
     string Label,
@@ -42,4 +50,7 @@ public sealed record ShareLinkExportRow(
     DateTime CreatedAt,
     DateTime? RevokedAt,
     int SuccessfulRedeems,
-    DateTime? LastAccessedAt);
+    DateTime? LastAccessedAt,
+    bool RequireBluetooth,
+    IReadOnlyList<Guid> BluetoothDeviceIds,
+    NpgsqlPolygon? Zone);

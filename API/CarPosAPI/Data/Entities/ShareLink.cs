@@ -1,3 +1,5 @@
+using NpgsqlTypes;
+
 namespace CarPosAPI.Data.Entities;
 
 /// <summary>
@@ -138,6 +140,25 @@ public sealed class ShareLink
     /// says nothing about location and quite a lot about the vehicle.
     /// </summary>
     public bool IncludeBattery { get; set; }
+
+    /// <summary>
+    /// Whether a fix is shown only while one of <see cref="BluetoothDevices"/> was in the
+    /// car. A flag of its own, not "the list is not empty": should the list ever lose its
+    /// last device, the link shows nothing rather than everything.
+    /// </summary>
+    public bool RequireBluetooth { get; set; }
+
+    /// <summary>The devices of the Bluetooth condition; any one of them is enough.</summary>
+    public List<ShareLinkBluetoothDevice> BluetoothDevices { get; set; } = [];
+
+    /// <summary>
+    /// The one area a fix has to lie in to be shown, or null for anywhere. Each point is
+    /// (longitude, latitude). When the Bluetooth condition is on too, both must hold.
+    ///
+    /// Neither condition affects whether the link works; that is the window's business
+    /// alone. A visitor simply sees no position, and is never told why.
+    /// </summary>
+    public NpgsqlPolygon? Zone { get; set; }
 
     /// <summary>
     /// When the creator revoked the link, or null while it stands.

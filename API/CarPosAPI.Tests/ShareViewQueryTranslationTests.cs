@@ -1,7 +1,10 @@
 using CarPosAPI.Data;
 using CarPosAPI.Data.Entities;
 using CarPosAPI.Dtos;
+using CarPosAPI.Services.Bluetooth;
+using CarPosAPI.Services.Sharing;
 using Microsoft.EntityFrameworkCore;
+using NpgsqlTypes;
 
 namespace CarPosAPI.Tests;
 
@@ -57,25 +60,13 @@ public sealed class ShareViewQueryTranslationTests
     {
         using CarPosDbContext context = CreateContext();
 
-        Guid deviceRowId = Guid.NewGuid();
         DateTime from = new DateTime(2026, 9, 12, 10, 0, 0, DateTimeKind.Utc);
         DateTime to = new DateTime(2026, 9, 12, 18, 0, 0, DateTimeKind.Utc);
 
-        // The same shape as ShareViewService.QueryAsync. If that query changes, this
-        // has to change with it — which is the point: the change is then made in the
-        // open rather than discovered by a visitor.
-        IQueryable<SharedPositionDto> query = context.Positions
-            .AsNoTracking()
-            .Where(position => position.DeviceId == deviceRowId)
-            .Where(position => position.FixTime >= from && position.FixTime <= to)
-            .OrderByDescending(position => position.FixTime)
-            .Take(1000)
-            .Select(position => new SharedPositionDto(
-                position.FixTime,
-                position.Latitude,
-                position.Longitude,
-                includeSpeed ? position.SpeedKmph : null,
-                includeBattery ? position.BatteryPct : null));
+        ShareLinkViewRow link = Link(from, to) with { IncludeSpeed = includeSpeed, IncludeBattery = includeBattery };
+
+        IQueryable<SharedPositionDto> query =
+            ShareViewService.BuildPositionQuery(context, link, from, to, TimeSpan.Zero);
 
         string sql = query.ToQueryString();
 
@@ -101,18 +92,7 @@ public sealed class ShareViewQueryTranslationTests
 
         Guid shareId = Guid.NewGuid();
 
-        IQueryable<ShareLinkViewProbe> query = context.ShareLinks
-            .AsNoTracking()
-            .Where(candidate => candidate.Id == shareId)
-            .Select(candidate => new ShareLinkViewProbe(
-                candidate.DeviceId,
-                candidate.Label,
-                candidate.ValidFrom,
-                candidate.ValidUntil,
-                candidate.Scope,
-                candidate.IncludeSpeed,
-                candidate.IncludeBattery,
-                candidate.RevokedAt));
+        IQueryable<ShareLinkViewRow> query = ShareViewService.BuildLinkQuery(context, shareId);
 
         string sql = query.ToQueryString();
 
@@ -122,6 +102,95 @@ public sealed class ShareViewQueryTranslationTests
         Assert.DoesNotContain("verifier", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("passphrase", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("selector", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ALinkWithoutConditionsAsksForNothingMore()
+    {
+        string sql = ConditionSql(link => link);
+
+        Assert.DoesNotContain("share_zone_covers", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("bluetooth_searches", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BothConditionsAreJudgedInSqlBeforeTheRowCap()
+    {
+        string sql = ConditionSql(link => link with
+        {
+            Scope = ShareScope.FullTrack,
+            Zone = Triangle,
+            RequireBluetooth = true,
+            BluetoothDeviceIds = [Guid.NewGuid()],
+        });
+
+        // After the cap, hidden fixes would use up the visible ones' places.
+        int cap = sql.LastIndexOf("LIMIT", StringComparison.Ordinal);
+
+        Assert.InRange(sql.IndexOf("share_zone_covers", StringComparison.Ordinal), 0, cap);
+        Assert.InRange(sql.IndexOf("bluetooth_searches", StringComparison.Ordinal), 0, cap);
+        Assert.Contains("time_known", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ALatestOnlyShareKeepsTheLastFixThatMetTheConditions()
+    {
+        string sql = ConditionSql(link => link with { Zone = Triangle });
+
+        // The zone judges first, the newest of what is left is picked last. Reversed, the
+        // pin would disappear the moment the car leaves the zone.
+        int judge = sql.IndexOf("share_zone_covers", StringComparison.Ordinal);
+        int pick = sql.IndexOf("LIMIT", StringComparison.Ordinal);
+
+        Assert.InRange(judge, 0, pick);
+    }
+
+    [Fact]
+    public void ABluetoothConditionThatLostItsDevicesStillFilters()
+    {
+        string sql = ConditionSql(link => link with { RequireBluetooth = true });
+
+        Assert.Contains("bluetooth_searches", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheSearchIntervalIsReadInSql()
+    {
+        using CarPosDbContext context = CreateContext();
+
+        string revisions = BluetoothFreshnessReader.BuildRevisionQuery(context, Guid.NewGuid()).ToQueryString();
+        string profiles = BluetoothFreshnessReader.BuildProfileQuery(context, Guid.NewGuid()).ToQueryString();
+
+        Assert.Contains("bluetooth_interval_s", revisions, StringComparison.Ordinal);
+        Assert.Contains("bluetooth_interval_s", profiles, StringComparison.Ordinal);
+    }
+
+    private static NpgsqlPolygon Triangle => new NpgsqlPolygon(
+        new NpgsqlPoint(14.0, 50.0), new NpgsqlPoint(14.1, 50.0), new NpgsqlPoint(14.0, 50.1));
+
+    /// <summary>A link with nothing optional switched on.</summary>
+    /// <param name="from">Start of its window.</param>
+    /// <param name="to">End of its window.</param>
+    /// <returns>The link.</returns>
+    private static ShareLinkViewRow Link(DateTime from, DateTime to)
+    {
+        return new ShareLinkViewRow(
+            Guid.NewGuid(), "The car", from, to, ShareScope.LatestOnly, false, false, null, false, [], null);
+    }
+
+    /// <summary>Renders the position query of a link.</summary>
+    /// <param name="change">What the link should have besides the defaults.</param>
+    /// <returns>The SQL.</returns>
+    private static string ConditionSql(Func<ShareLinkViewRow, ShareLinkViewRow> change)
+    {
+        using CarPosDbContext context = CreateContext();
+
+        DateTime from = new DateTime(2026, 9, 12, 10, 0, 0, DateTimeKind.Utc);
+        DateTime to = new DateTime(2026, 9, 12, 18, 0, 0, DateTimeKind.Utc);
+
+        return ShareViewService
+            .BuildPositionQuery(context, change(Link(from, to)), from, to, TimeSpan.FromMinutes(20))
+            .ToQueryString();
     }
 
     /// <summary>Asserts a column is read exactly when the share covers it.</summary>
@@ -138,19 +207,4 @@ public sealed class ShareViewQueryTranslationTests
                 ? $"{column} should be selected when the share includes it, but the SQL does not mention it."
                 : $"{column} must not be selected when the share excludes it, but the SQL reads it.");
     }
-
-    /// <summary>
-    /// Stands in for the service's internal row type, which is not visible from the
-    /// test assembly. Same shape, same columns — what is being checked is that the
-    /// projection compiles to SQL, not the identity of the type it fills.
-    /// </summary>
-    private sealed record ShareLinkViewProbe(
-        Guid DeviceId,
-        string Label,
-        DateTime ValidFrom,
-        DateTime ValidUntil,
-        ShareScope Scope,
-        bool IncludeSpeed,
-        bool IncludeBattery,
-        DateTime? RevokedAt);
 }

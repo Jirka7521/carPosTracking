@@ -81,6 +81,9 @@ internal sealed partial class DeviceStatusValidator
 
         bool isOnline;
         DeviceEventClassification? classification;
+        ValidatedBluetoothSearch? search = null;
+        ValidatedBluetoothPairing? pairing = null;
+        Guid? forgotten = null;
         if (string.Equals(payload.Type, DeviceEventClassifier.OnlineType, StringComparison.Ordinal))
         {
             isOnline = true;
@@ -126,6 +129,53 @@ internal sealed partial class DeviceStatusValidator
                 return false;
             }
         }
+        else if (string.Equals(payload.Type, BluetoothStatusParser.SearchType, StringComparison.Ordinal))
+        {
+            isOnline = false;
+            if (payload.Reason is null || payload.Detail is null)
+            {
+                reason = DeviceStatusRejectReason.MissingField;
+                return false;
+            }
+
+            // The trigger decides whether a search just before a departure belongs to the
+            // trip, so unlike an error's detail it is not decoration that may be dropped.
+            if (!DeviceEventClassifier.TryClassifyBluetooth(payload.Reason, out classification)
+                || !BluetoothSearchTriggerNames.IsKnown(payload.Detail))
+            {
+                reason = DeviceStatusRejectReason.UnknownReason;
+                return false;
+            }
+
+            search = new ValidatedBluetoothSearch(
+                payload.Detail,
+                // The outcome word wins over a list that contradicts it.
+                string.Equals(classification.Reason, DeviceEventReasonNames.Found, StringComparison.Ordinal)
+                    ? BluetoothStatusParser.ParseReferences(payload.FoundBluetoothReferences) ?? []
+                    : []);
+        }
+        else if (string.Equals(payload.Type, BluetoothStatusParser.PairingType, StringComparison.Ordinal))
+        {
+            isOnline = false;
+            classification = null;
+            if (!BluetoothStatusParser.TryParsePairing(payload, out pairing))
+            {
+                reason = DeviceStatusRejectReason.MissingField;
+                return false;
+            }
+        }
+        else if (string.Equals(payload.Type, BluetoothStatusParser.RemovedType, StringComparison.Ordinal))
+        {
+            isOnline = false;
+            classification = null;
+            if (!Guid.TryParse(payload.Reference, out Guid reference))
+            {
+                reason = DeviceStatusRejectReason.MissingField;
+                return false;
+            }
+
+            forgotten = reference;
+        }
         else
         {
             reason = DeviceStatusRejectReason.UnknownType;
@@ -146,7 +196,12 @@ internal sealed partial class DeviceStatusValidator
                 : null,
             payload.Detail is not null && DetailRegex().IsMatch(payload.Detail)
                 ? payload.Detail
-                : null);
+                : null,
+            isOnline ? BluetoothStatusParser.ParseNonce(payload.CommandNonce) : null,
+            isOnline ? BluetoothStatusParser.ParseReferences(payload.KnownBluetoothReferences) : null,
+            search,
+            pairing,
+            forgotten);
         reason = DeviceStatusRejectReason.None;
         return true;
     }

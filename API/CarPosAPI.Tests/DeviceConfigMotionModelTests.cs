@@ -101,6 +101,9 @@ public sealed class DeviceConfigMotionModelTests
             "moving_interval_s",
             "moving_sleep_between",
             "moving_fix_timeout_s",
+            "bluetooth_enabled",
+            "bluetooth_interval_s",
+            "bluetooth_search_s",
         })
         {
             Assert.Contains(column, sql, StringComparison.Ordinal);

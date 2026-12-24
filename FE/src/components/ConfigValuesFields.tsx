@@ -17,13 +17,14 @@
 // all the time, or react to motion wake? Answered "the same", there is one set
 // of seven settings. Answered "react", interval, sleep and fix timeout come in
 // two sets — STANDBY (parked) and MOVING — each folded into its own block, after
-// the motion settings that decide when the device passes from one to the other;
-// the queue, retry and re-check settings follow in a third block, because they
-// have one value for both modes. The notes about how those interact sit right
-// under the switch, outside every block, so folding a group can never be what
-// hides a warning. The sets are ModeValuesFields, the shared settings
-// SharedValuesFields, the motion settings MotionWakeFields; this file only
-// arranges them and says what is worth warning about.
+// the motion settings that decide when the device passes from one to the other
+// and the Bluetooth search that a movement starts; the queue, retry and re-check
+// settings follow in a third block, because they have one value for both modes.
+// The notes about how those interact sit right under the switch, outside every
+// block, so folding a group can never be what hides a warning. The sets are
+// ModeValuesFields, the shared settings SharedValuesFields, the motion settings
+// MotionWakeFields and the search BluetoothSearchFields; this file only arranges
+// them and says what is worth warning about.
 //
 // `seedKey` is passed straight through to each DurationField's `key`. Changing
 // it remounts them, which is how a field re-picks the unit that suits a value
@@ -33,8 +34,9 @@
 //
 // All of the above is EXPERT mode. In Normal mode (uiMode/context.ts) the same
 // props go to BasicConfigFields instead — the mode switch, the interval(s) and
-// the wake wait. Deciding it here rather than in each caller means the settings
-// panel and the profile editor can never disagree about which fields exist.
+// the wake wait, and the Bluetooth search. Deciding it here rather than in each
+// caller means the settings panel and the profile editor can never disagree about
+// which fields exist.
 // ---------------------------------------------------------------------------
 
 import type { ReactNode } from 'react'
@@ -47,15 +49,24 @@ import {
   STANDBY_KEYS,
   describeHours,
   describeReportingSummary,
+  describeSeconds,
 } from '../utils/deviceConfig'
 import type { ModeKeys } from '../utils/deviceConfig'
 import { useUiMode } from '../uiMode/useUiMode'
 import { BasicConfigFields } from './BasicConfigFields'
+import { BluetoothSearchFields } from './BluetoothSearchFields'
 import { ConfigCollapsible } from './ConfigCollapsible'
 import { ConfigModeSwitch } from './ConfigModeSwitch'
 import { ModeValuesFields } from './ModeValuesFields'
 import { MotionWakeFields } from './MotionWakeFields'
 import { SharedValuesFields } from './SharedValuesFields'
+
+// The search settings, for the ⚠ on their folded block.
+const BLUETOOTH_KEYS: readonly (keyof DeviceConfigValuesDto)[] = [
+  'bluetoothEnabled',
+  'bluetoothIntervalSeconds',
+  'bluetoothSearchSeconds',
+]
 
 export type ConfigValuesFieldsProps = {
   values: DeviceConfigValuesDto
@@ -84,7 +95,7 @@ export function ConfigValuesFields({
   renderPendingNote,
   idPrefix,
 }: ConfigValuesFieldsProps) {
-  const { t } = useTranslation(['settings'])
+  const { t } = useTranslation(['settings', 'common'])
   const { isExpert } = useUiMode()
 
   if (!isExpert) {
@@ -144,6 +155,25 @@ export function ConfigValuesFields({
             pendingNote={pendingNote}
             idPrefix={idPrefix}
           />
+
+          <ConfigCollapsible
+            title={t('config.group.bluetooth')}
+            summary={
+              values.bluetoothEnabled
+                ? t('config.everyDuration', { duration: describeSeconds(values.bluetoothIntervalSeconds) })
+                : t('common:onOff.off')
+            }
+            hasPending={BLUETOOTH_KEYS.some((key) => pendingNote(key) !== null)}
+            disabled={disabled}
+          >
+            <BluetoothSearchFields
+              values={values}
+              onChange={onChange}
+              seedKey={seedKey}
+              pendingNote={pendingNote}
+              idPrefix={idPrefix}
+            />
+          </ConfigCollapsible>
 
           {/* No `disabled` on the two mode blocks: the groups inside disable
               their own fields. Standby starts open because it is the set the

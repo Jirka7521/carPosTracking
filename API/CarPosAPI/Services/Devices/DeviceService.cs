@@ -118,6 +118,23 @@ internal sealed class DeviceService : IDeviceService
                         deviceEvent.OccurredAt,
                         deviceEvent.SleepSeconds))
                     .FirstOrDefault(),
+                // The latest search for known Bluetooth devices, if it came up empty. Take
+                // before the outcome is tested: "the latest, when it is empty", not "the
+                // latest empty one", which would raise the alert for ever.
+                access.Device.IsActive
+                    && _context.BluetoothDevices.Any(known => known.DeviceId == access.DeviceId && known.RemovedAt == null)
+                    && _context.DeviceConfigVersions.Any(revision => revision.DeviceId == access.DeviceId
+                        && revision.Version == access.Device.ConfigVersion
+                        && revision.BluetoothEnabled)
+                    ? _context.BluetoothSearches
+                        .Where(search => search.DeviceId == access.DeviceId && search.TimeKnown)
+                        .OrderByDescending(search => search.OccurredAt)
+                        .ThenByDescending(search => search.Id)
+                        .Take(1)
+                        .Where(search => !search.FoundAny)
+                        .Select(search => new DeviceBluetoothAlertDto(search.OccurredAt, search.Trigger))
+                        .FirstOrDefault()
+                    : null,
                 // Two aggregates, both correlated subqueries for the same reason
                 // the battery is one: the list stays a single round trip however
                 // many devices, grants or links exist. Counted in SQL, never by
@@ -264,6 +281,9 @@ internal sealed class DeviceService : IDeviceService
                     MovingIntervalSeconds = DeviceConfigRules.DefaultMovingIntervalSeconds,
                     MovingSleepBetween = DeviceConfigRules.DefaultMovingSleepBetween,
                     MovingFixTimeoutSeconds = DeviceConfigRules.DefaultMovingFixTimeoutSeconds,
+                    BluetoothEnabled = DeviceConfigRules.DefaultBluetoothEnabled,
+                    BluetoothIntervalSeconds = DeviceConfigRules.DefaultBluetoothIntervalSeconds,
+                    BluetoothSearchSeconds = DeviceConfigRules.DefaultBluetoothSearchSeconds,
                     CreatedByUserId = null,
                     CreatedAt = DateTime.UtcNow,
                 });
@@ -281,10 +301,11 @@ internal sealed class DeviceService : IDeviceService
                     provisioning.Device.DisplayName,
                     // A brand-new device has no alias and has never reported, so these are
                     // known without asking the database again (no last-seen, no battery,
-                    // no position, never online, never offline).
+                    // no position, never online, never offline, no Bluetooth search).
                     null,
                     true,
                     DateTime.UtcNow,
+                    null,
                     null,
                     null,
                     null,

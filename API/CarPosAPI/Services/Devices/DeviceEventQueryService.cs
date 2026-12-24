@@ -131,7 +131,15 @@ internal sealed class DeviceEventQueryService : IDeviceEventQueryService
                 deviceEvent.DeviceTime,
                 deviceEvent.BatteryPct,
                 deviceEvent.SleepSeconds,
-                deviceEvent.Detail));
+                deviceEvent.Detail,
+                deviceEvent.Actor == null ? null : deviceEvent.Actor.FirstName + " " + deviceEvent.Actor.LastName,
+                deviceEvent.SubjectName,
+                deviceEvent.PreviousName,
+                context.BluetoothSightings
+                    .Where(sighting => sighting.Search!.EventId == deviceEvent.Id)
+                    .OrderBy(sighting => sighting.BluetoothDevice!.Name)
+                    .Select(sighting => sighting.BluetoothDevice!.Name)
+                    .ToList()));
     }
 
     /// <summary>

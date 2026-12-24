@@ -55,9 +55,11 @@
       "time": "Time"
     },
     "detail": {
+      "actor": "by {{name}}",
       "battery": "battery {{value}}%",
       "charging": "charging",
       "code": "code {{code}}",
+      "renamed": "{{from}} → {{to}}",
       "sleepFor": "asleep for {{duration}}",
       "sleepUntil": "asleep for {{duration}}, back about {{time}}"
     },
@@ -94,11 +96,16 @@
       "checking": "Checking for movement",
       "connectionLost": "Connection lost without a goodbye",
       "crash": "Restarted after a crash",
+      "deviceAdded": "Bluetooth device added",
+      "deviceRemoved": "Bluetooth device removed",
+      "deviceRenamed": "Bluetooth device renamed",
       "error": "Stopped on an error",
+      "found": "Known Bluetooth device found",
       "motionOff": "Motion wake switched off",
       "motionOn": "Motion wake switched on — checking for movement",
       "moving": "Started moving",
       "noMotion": "No movement — parked",
+      "notFound": "No known Bluetooth device found",
       "powerLoss": "Restarted after a power loss",
       "powerOff": "Switched off",
       "powerOn": "Powered on",

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using CarPosAPI.Data;
 using CarPosAPI.Data.Entities;
 using CarPosAPI.Options;
+using CarPosAPI.Services.Bluetooth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -163,7 +164,7 @@ internal static class MasterKeyRotationCommand
 
         List<Device> devices = await context.Devices
             .AsNoTracking()
-            .Where(device => device.PrivateKeyCiphertext != null)
+            .Where(device => device.PrivateKeyCiphertext != null || device.CommandPrivateKeyCiphertext != null)
             .ToListAsync(cancellationToken);
 
         int readable = 0;
@@ -174,8 +175,19 @@ internal static class MasterKeyRotationCommand
             try
             {
                 // The plaintext is discarded at once; only whether it opened matters.
-                _ = current.Unprotect(device.PrivateKeyCiphertext!, device.DeviceId);
-                readable++;
+                if (device.PrivateKeyCiphertext is not null)
+                {
+                    _ = current.Unprotect(device.PrivateKeyCiphertext, device.DeviceId);
+                    readable++;
+                }
+
+                if (device.CommandPrivateKeyCiphertext is not null)
+                {
+                    _ = current.Unprotect(
+                        device.CommandPrivateKeyCiphertext,
+                        BluetoothCommandKey.AssociatedData(device.DeviceId));
+                    readable++;
+                }
             }
             catch (CryptographicException)
             {
@@ -214,24 +226,39 @@ internal static class MasterKeyRotationCommand
                     await context.Database.BeginTransactionAsync(attemptToken);
 
                 List<Device> devices = await context.Devices
-                    .Where(device => device.PrivateKeyCiphertext != null)
+                    .Where(device => device.PrivateKeyCiphertext != null || device.CommandPrivateKeyCiphertext != null)
                     .ToListAsync(attemptToken);
 
+                int rewrapped = 0;
                 foreach (Device device in devices)
                 {
                     // Bound to the device id as before, so a blob still cannot be moved
                     // onto another device's row and open there.
-                    device.PrivateKeyCiphertext = MasterKeyRewrapper.Rewrap(
-                        current,
-                        replacement,
-                        device.PrivateKeyCiphertext!,
-                        device.DeviceId);
+                    if (device.PrivateKeyCiphertext is not null)
+                    {
+                        device.PrivateKeyCiphertext = MasterKeyRewrapper.Rewrap(
+                            current,
+                            replacement,
+                            device.PrivateKeyCiphertext,
+                            device.DeviceId);
+                        rewrapped++;
+                    }
+
+                    if (device.CommandPrivateKeyCiphertext is not null)
+                    {
+                        device.CommandPrivateKeyCiphertext = MasterKeyRewrapper.Rewrap(
+                            current,
+                            replacement,
+                            device.CommandPrivateKeyCiphertext,
+                            BluetoothCommandKey.AssociatedData(device.DeviceId));
+                        rewrapped++;
+                    }
                 }
 
                 await context.SaveChangesAsync(attemptToken);
                 await transaction.CommitAsync(attemptToken);
 
-                return devices.Count;
+                return rewrapped;
             },
             cancellationToken);
     }

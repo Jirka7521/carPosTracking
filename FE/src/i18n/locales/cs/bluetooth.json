@@ -1,0 +1,126 @@
+{
+  "alert": {
+    "bodyAccelerometer": "Auto se dalo do pohybu v {{time}}. Tracker hledal a nenašel žádné ze známých zařízení.",
+    "bodyInterval": "Auto bylo v {{time}} stále v pohybu a tracker nenašel žádné ze známých zařízení.",
+    "compact": "Pohyb bez známého zařízení — {{time}}",
+    "title": "Pohyb bez známého zařízení v dosahu"
+  },
+  "category": {
+    "audio": "Sluchátka",
+    "computer": "Počítač",
+    "other": "Jiné",
+    "phone": "Telefon",
+    "tag": "Lokátor",
+    "watch": "Hodinky"
+  },
+  "failure": {
+    "error": "Při párování se něco pokazilo. Zkuste to znovu.",
+    "limitReached": "V trackeru už není místo pro další zařízení. Nejdřív některé odeberte.",
+    "notSupported": "Toto zařízení neumožňuje párování s trackerem.",
+    "rejected": "Kódy se neshodovaly, nebo bylo párování na zařízení odmítnuto.",
+    "timeout": "Trvalo to příliš dlouho. Nechte zařízení odemčené vedle trackeru a zkuste to znovu.",
+    "trackerSilent": "Tracker neodpověděl. Možná spí, je vypnutý nebo mimo dosah."
+  },
+  "form": {
+    "category": "Druh",
+    "name": "Název",
+    "nameHint": "Tento název uvidí všichni, kdo mají k trackeru přístup.",
+    "namePlaceholder": "např. Janin telefon"
+  },
+  "pairing": {
+    "add": "Přidat toto zařízení",
+    "addAnother": "Přidat další",
+    "back": "Zpět",
+    "cancel": "Zrušit párování",
+    "cannotPair": "nelze bezpečně spárovat",
+    "codesDiffer": "Liší se",
+    "codesMatch": "Kódy se shodují",
+    "confirmBody": "Ukazuje vaše zařízení tento kód?",
+    "confirmHint": "Pokud se zařízení zeptá, potvrďte párování i na něm.",
+    "connecting": "Připojuji se k zařízení…",
+    "connectingBody": "Nechte ho odemčené vedle trackeru. Může vás požádat o potvrzení párování.",
+    "copyableWarning": "Toto zařízení nelze spárovat, tracker ho proto pozná jen podle adresy. Tu může někdo v okolí zkopírovat a vydávat se za toto zařízení.",
+    "done": "Hotovo",
+    "failedTitle": "Zařízení nebylo přidáno",
+    "hide": "Skrýt",
+    "keepReady": "Nechte zařízení odemčené vedle trackeru s otevřeným nastavením Bluetooth.",
+    "notSaved": "Tento seznam se neukládá.",
+    "pairedBody": "Tracker ho od teď pozná. Nastavení Bluetooth na zařízení můžete zavřít.",
+    "pairedTitle": "Zařízení přidáno",
+    "pick": "Vybrat",
+    "scanIntro": "Na zařízení, které chcete přidat, otevřete nastavení Bluetooth a nechte ho otevřené, aby ho tracker našel.",
+    "scanning": "Hledám zařízení…",
+    "tagsHint": "Lokátory jako Samsung SmartTag a AirTag záměrně stále mění svou adresu, takže je tracker nedokáže poznat.",
+    "title": "Přidat zařízení Bluetooth",
+    "unnamed": "Zařízení bez názvu",
+    "waitingBody": "Spící tracker odpoví, až se příště probudí. Pohyb auta ho probudí dřív. Okno můžete skrýt a vrátit se k němu.",
+    "waitingTitle": "Čekám na tracker…"
+  },
+  "protection": {
+    "copyable": "Lze zkopírovat",
+    "secure": "Bezpečné",
+    "weak": "Slabší ochrana"
+  },
+  "protectionHint": {
+    "copyable": "Tracker ho pozná jen podle adresy, kterou může někdo v okolí zkopírovat.",
+    "secure": "Spárováno s kódem porovnaným na obou stranách. Tracker ho pozná, jen když prokáže, že má klíč.",
+    "weak": "Spárováno bez porovnání kódu, protože zařízení nemá displej. Někdo v okolí mohl v tu chvíli zasáhnout."
+  },
+  "row": {
+    "added": "Přidáno {{date}}",
+    "addedBy": "Přidal(a) {{name}}, {{date}}",
+    "lastSeen": "Naposledy nalezeno {{when}}",
+    "missing": "Tracker už toto zařízení nemá uložené. Odeberte ho zde a přidejte znovu.",
+    "neverSeen": "Zatím nenalezeno",
+    "removePrompt": "Odebrat {{name}}? Tracker ho přestane poznávat. V dřívějších jízdách zůstane uvedeno.",
+    "rename": "Přejmenovat"
+  },
+  "section": {
+    "add": "Přidat zařízení",
+    "continue": "Pokračovat",
+    "count": "{{value}} z {{max}}",
+    "empty": "Zatím žádná známá zařízení. Dokud nějaké nepřidáte, tracker nehledá a žádná upozornění nepřijdou.",
+    "full": "Tracker může znát nejvýše {{max}} zařízení. Chcete-li přidat další, některé odeberte.",
+    "intro": "Telefony, hodinky a lokátory, které tracker pozná. Když se auto pohne, tracker je hledá, a pokud žádné nenajde, uvidíte červené upozornění.",
+    "runningOtherTitle": "Zařízení právě přidává někdo jiný",
+    "runningTitle": "Přidáváte zařízení",
+    "settingsHint": "Jak často tracker hledá, nastavíte v části Hlášení a napájení.",
+    "title": "Známá zařízení Bluetooth"
+  },
+  "setup": {
+    "createKey": "Nastavit Bluetooth",
+    "needsFirmwareBody": "Zařízení půjde přidávat, až v trackeru poběží firmware s podporou Bluetooth a s níže uvedeným klíčem.",
+    "needsFirmwareTitle": "Firmware tohoto trackeru zatím Bluetooth nepodporuje",
+    "needsKeyBody": "Tento tracker byl zaregistrován dřív, než funkce vznikla. Nejdřív potřebuje klíč, aby přijímal příkazy jen od tohoto serveru.",
+    "needsKeyTitle": "Bluetooth není pro tento tracker nastaveno",
+    "showKey": "Zobrazit veřejný klíč pro firmware"
+  },
+  "signal": {
+    "medium": "střední signál",
+    "strong": "silný signál",
+    "weak": "slabý signál"
+  },
+  "trigger": {
+    "accelerometer": "po pohybu",
+    "interval": "pravidelné hledání"
+  },
+  "trip": {
+    "accuracy": "Časy udávají, kdy hledání zařízení našlo, jsou tedy přesné jen na interval hledání.",
+    "noData": "Během této jízdy tracker známá zařízení nehledal.",
+    "noneBadge": "Bez známého zařízení",
+    "noneBody_one": "{{count}} hledání během této jízdy nenašlo žádné ze známých zařízení.",
+    "noneBody_few": "{{count}} hledání během této jízdy nenašla žádné ze známých zařízení.",
+    "noneBody_many": "{{count}} hledání během této jízdy nenašlo žádné ze známých zařízení.",
+    "noneBody_other": "{{count}} hledání během této jízdy nenašlo žádné ze známých zařízení.",
+    "noneTitle": "Jízda bez známého zařízení",
+    "presentCount_one": "{{count}} přítomné",
+    "presentCount_few": "{{count}} přítomná",
+    "presentCount_many": "{{count}} přítomného",
+    "presentCount_other": "{{count}} přítomných",
+    "someEmpty_one": "{{count}} z {{total}} hledání nikoho nenašlo.",
+    "someEmpty_few": "{{count}} z {{total}} hledání nikoho nenašla.",
+    "someEmpty_many": "{{count}} z {{total}} hledání nikoho nenašlo.",
+    "someEmpty_other": "{{count}} z {{total}} hledání nikoho nenašlo.",
+    "title": "Známá zařízení během jízdy"
+  }
+}

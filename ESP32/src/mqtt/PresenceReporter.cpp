@@ -1,10 +1,16 @@
 #include "mqtt/PresenceReporter.h"
 
 #include <string>
+#include <utility>
 
 #include "esp_log.h"
+#include "esp_timer.h"
 
 static const char* TAG = "PresenceReporter";
+
+// How long to wait before repeating an unconfirmed greeting: each attempt may block
+// the main loop for the whole publish timeout.
+static constexpr int64_t kGreetingRetryUs = 60LL * 1000000LL;
 
 PresenceReporter::PresenceReporter(MqttClient& mqtt, StatusPublisher& publisher,
                                    EventLog& log, const char* resetReason)
@@ -13,7 +19,13 @@ PresenceReporter::PresenceReporter(MqttClient& mqtt, StatusPublisher& publisher,
       log_(log),
       resetReason_(resetReason),
       announcedCount_(0),
+      greetingLost_(false),
+      nextGreetingUs_(0),
       batteryPct_(-1) {}
+
+void PresenceReporter::setGreetingSource(GreetingSource source) {
+  greet_ = std::move(source);
+}
 
 void PresenceReporter::service() {
   if (!mqtt_.isConnected()) {
@@ -25,17 +37,25 @@ void PresenceReporter::service() {
   log_.flush();
 
   const uint32_t count = mqtt_.connectCount();
-  if (count == announcedCount_) {
+  const bool     retry = greetingLost_ && esp_timer_get_time() >= nextGreetingUs_;
+  if (count == announcedCount_ && !retry) {
     return;  // this connection has already been announced
   }
 
   // One attempt per connection, recorded BEFORE trying: a link that keeps
   // timing out must not turn every main-loop pass into another blocking
   // publish. The dashboard falls back on the fixes themselves to tell that the
-  // device is up, so a lost online message costs nothing lasting.
+  // device is up, so a lost online message costs nothing lasting - except when it
+  // carries a greeting, which is therefore repeated, at a slow pace.
   announcedCount_ = count;
-  if (publisher_.publishOnline(resetReason_)) {
-    resetReason_ = nullptr;  // delivered - later reconnects are not restarts
+  CommandGreeting greeting;
+  const bool      greets = greet_ && greet_(count, greeting);
+  if (publisher_.publishOnline(resetReason_, greets ? &greeting : nullptr)) {
+    resetReason_  = nullptr;  // delivered - later reconnects are not restarts
+    greetingLost_ = false;
+  } else {
+    greetingLost_   = greets;
+    nextGreetingUs_ = esp_timer_get_time() + kGreetingRetryUs;
   }
 }
 

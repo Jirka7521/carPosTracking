@@ -6,6 +6,7 @@ using CarPosAPI.Services.Authorization;
 using CarPosAPI.Services.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using NpgsqlTypes;
 
 namespace CarPosAPI.Services.Sharing;
 
@@ -96,7 +97,16 @@ internal sealed class ShareLinkService : IShareLinkService
                 link.SuccessfulRedeems,
                 link.LastAccessedAt,
                 link.FailedAttempts,
-                link.LockedUntil))
+                link.LockedUntil,
+                link.RequireBluetooth,
+                link.BluetoothDevices
+                    .OrderBy(choice => choice.BluetoothDevice!.Name)
+                    .Select(choice => new ShareLinkBluetoothDeviceDto(
+                        choice.BluetoothDeviceId,
+                        choice.BluetoothDevice!.Name,
+                        choice.BluetoothDevice.RemovedAt != null))
+                    .ToList(),
+                link.Zone))
             .ToListAsync(cancellationToken);
 
         List<ShareLinkDto> links = new List<ShareLinkDto>(rows.Count);
@@ -191,6 +201,14 @@ internal sealed class ShareLinkService : IShareLinkService
             CreatedAt = nowUtc,
         };
 
+        ServiceError? conditionFailure =
+            await ApplyConditionsAsync(link, request.BluetoothDeviceIds, request.Zone, cancellationToken);
+
+        if (conditionFailure is not null)
+        {
+            return OperationResult<ShareLinkCreatedDto>.Invalid(conditionFailure);
+        }
+
         _context.ShareLinks.Add(link);
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -256,6 +274,14 @@ internal sealed class ShareLinkService : IShareLinkService
         if (windowFailure is not null)
         {
             return OperationResult<ShareLinkDto>.Invalid(windowFailure);
+        }
+
+        ServiceError? conditionFailure =
+            await ApplyConditionsAsync(link, request.BluetoothDeviceIds, request.Zone, cancellationToken);
+
+        if (conditionFailure is not null)
+        {
+            return OperationResult<ShareLinkDto>.Invalid(conditionFailure);
         }
 
         // Kept for the log line below: a window that moved is the disclosure-relevant
@@ -335,7 +361,7 @@ internal sealed class ShareLinkService : IShareLinkService
         link.FailedAttempts = 0;
         link.LockedUntil = null;
 
-        // Deliberately kept: the window, scope, flags and label — this reissues a
+        // Deliberately kept: the window, scope, flags, conditions and label — this reissues a
         // share rather than replacing it — and SuccessfulRedeems/LastAccessedAt,
         // which are history and would be a lie if reset.
         await _context.SaveChangesAsync(cancellationToken);
@@ -400,6 +426,8 @@ internal sealed class ShareLinkService : IShareLinkService
     {
         // Tracked, because both callers mutate what comes back.
         ShareLink? link = await _context.ShareLinks
+            .Include(candidate => candidate.BluetoothDevices)
+            .ThenInclude(choice => choice.BluetoothDevice)
             .SingleOrDefaultAsync(candidate => candidate.Id == shareId, cancellationToken);
 
         if (link is null)
@@ -476,6 +504,83 @@ internal sealed class ShareLinkService : IShareLinkService
             return new ServiceError(
                 ErrorCodes.WindowTooLong,
                 "That sharing window is longer than a share link is allowed to cover.");
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Checks the two optional conditions and puts them on a link, replacing what it had.
+    /// Changes nothing when either is refused.
+    /// </summary>
+    /// <param name="link">The link; on an edit, with its Bluetooth devices loaded.</param>
+    /// <param name="bluetoothDeviceIds">The devices of which one must be in the car, or null.</param>
+    /// <param name="zonePoints">The corners of the area, or null.</param>
+    /// <param name="cancellationToken">Cancels the database work.</param>
+    /// <returns>The failure to report, or null when the conditions were applied.</returns>
+    private async Task<ServiceError?> ApplyConditionsAsync(
+        ShareLink link,
+        IReadOnlyList<Guid>? bluetoothDeviceIds,
+        IReadOnlyList<ShareZonePointDto>? zonePoints,
+        CancellationToken cancellationToken)
+    {
+        NpgsqlPolygon? zone = null;
+
+        if (zonePoints is not null)
+        {
+            if (!ShareZoneGeometry.TryBuild(zonePoints, out NpgsqlPolygon built))
+            {
+                return new ServiceError(
+                    ErrorCodes.ShareZoneInvalid,
+                    "The area must be a single shape whose outline does not cross itself.",
+                    new Dictionary<string, object>
+                    {
+                        ["min"] = ShareLinkRules.MinZonePoints,
+                        ["max"] = ShareLinkRules.MaxZonePoints,
+                    });
+            }
+
+            zone = built;
+        }
+
+        List<BluetoothDevice> chosen = [];
+
+        if (bluetoothDeviceIds is not null)
+        {
+            Guid[] wanted = bluetoothDeviceIds.Distinct().ToArray();
+            Guid[] alreadyOnLink = link.BluetoothDevices.Select(choice => choice.BluetoothDeviceId).ToArray();
+
+            // Tracked, so the new rows below can carry the device and its name. A device
+            // removed since the link was made may stay on it: refusing would make the link
+            // uneditable, and its old fixes still qualify through it.
+            chosen = await _context.BluetoothDevices
+                .Where(device => device.DeviceId == link.DeviceId && wanted.Contains(device.Id))
+                .Where(device => device.RemovedAt == null || alreadyOnLink.Contains(device.Id))
+                .OrderBy(device => device.Name)
+                .ToListAsync(cancellationToken);
+
+            if (chosen.Count == 0 || chosen.Count != wanted.Length)
+            {
+                return new ServiceError(
+                    ErrorCodes.ShareBluetoothDevicesInvalid,
+                    "Choose at least one Bluetooth device this tracker knows.");
+            }
+        }
+
+        link.Zone = zone;
+        link.RequireBluetooth = bluetoothDeviceIds is not null;
+        link.BluetoothDevices.RemoveAll(choice => chosen.All(device => device.Id != choice.BluetoothDeviceId));
+
+        foreach (BluetoothDevice device in chosen)
+        {
+            if (link.BluetoothDevices.All(choice => choice.BluetoothDeviceId != device.Id))
+            {
+                link.BluetoothDevices.Add(new ShareLinkBluetoothDevice
+                {
+                    BluetoothDeviceId = device.Id,
+                    BluetoothDevice = device,
+                });
+            }
         }
 
         return null;
@@ -559,7 +664,9 @@ internal sealed class ShareLinkService : IShareLinkService
             row.SuccessfulRedeems,
             row.LastAccessedAt,
             row.FailedAttempts,
-            row.LockedUntil);
+            row.LockedUntil,
+            row.RequireBluetooth ? row.BluetoothDevices : null,
+            ShareZoneGeometry.ToPoints(row.Zone));
     }
 
     /// <summary>

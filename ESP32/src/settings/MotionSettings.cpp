@@ -57,11 +57,13 @@ void MotionSettings::clampToLimits() {
                                 config::kMinMotionStopWaitSeconds,
                                 config::kMaxMotionStopWaitSeconds);
   moving_.clampToLimits();
+  bluetooth_.clampToLimits();
 }
 
 bool MotionSettings::operator==(const MotionSettings& other) const {
   return enabled_ == other.enabled_ && thresholdMg_ == other.thresholdMg_ &&
          speedKmph_ == other.speedKmph_ &&
          wakeWaitSeconds_ == other.wakeWaitSeconds_ &&
-         stopWaitSeconds_ == other.stopWaitSeconds_ && moving_ == other.moving_;
+         stopWaitSeconds_ == other.stopWaitSeconds_ &&
+         moving_ == other.moving_ && bluetooth_ == other.bluetooth_;
 }

@@ -76,7 +76,8 @@ const char* StatusPublisher::motionName(MotionChange change) {
 std::string StatusPublisher::buildJson(const char* type, const char* reason,
                                        bool withTime, uint32_t sleepS,
                                        int batteryPct, const char* resetReason,
-                                       const char* detail) const {
+                                       const char* detail,
+                                       const CommandGreeting* greeting) const {
   cJSON* root = cJSON_CreateObject();
   if (root == nullptr) {
     return std::string();
@@ -110,6 +111,13 @@ std::string StatusPublisher::buildJson(const char* type, const char* reason,
   }
   if (detail != nullptr && detail[0] != '\0') {
     cJSON_AddStringToObject(root, "detail", detail);
+  }
+  if (greeting != nullptr) {
+    cJSON_AddStringToObject(root, "cmd_nonce", greeting->nonce.c_str());
+    cJSON* known = cJSON_AddArrayToObject(root, "bt_known");
+    for (const std::string& ref : greeting->knownRefs) {
+      cJSON_AddItemToArray(known, cJSON_CreateString(ref.c_str()));
+    }
   }
 
   std::string json;
@@ -178,10 +186,11 @@ bool StatusPublisher::sealLastWill(std::string& messageOut) {
   return seal(plaintext, messageOut);
 }
 
-bool StatusPublisher::publishOnline(const char* resetReason) {
+bool StatusPublisher::publishOnline(const char* resetReason,
+                                    const CommandGreeting* greeting) {
   const std::string plaintext =
       buildJson(kTypeOnline, nullptr, /*withTime=*/true, 0, -1, resetReason,
-                nullptr);
+                nullptr, greeting);
   return sealAndPublish("online", plaintext);
 }
 

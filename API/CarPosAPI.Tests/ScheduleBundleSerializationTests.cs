@@ -29,7 +29,8 @@ public class ScheduleBundleSerializationTests
         3,
         240,
         600,
-        new DeviceModeDocumentDto(10, false, 180));
+        new DeviceModeDocumentDto(10, false, 180),
+        new DeviceBluetoothDocumentDto(true, 610, 61));
 
     /// <summary>
     /// The override's motion block, with every value different from
@@ -42,7 +43,8 @@ public class ScheduleBundleSerializationTests
         5,
         300,
         900,
-        new DeviceModeDocumentDto(20, true, 120));
+        new DeviceModeDocumentDto(20, true, 120),
+        new DeviceBluetoothDocumentDto(false, 720, 72));
 
     /// <summary>Builds a bundle with one profile and one rule.</summary>
     /// <param name="withOverride">Whether to attach an override.</param>
@@ -119,7 +121,8 @@ public class ScheduleBundleSerializationTests
             "\"config_check_s\":3600,\"motion\":{"
                 + "\"enabled\":true,\"threshold_mg\":63,\"speed_kmph\":3,"
                 + "\"wake_wait_s\":240,\"stop_wait_s\":600,"
-                + "\"moving\":{\"interval_s\":10,\"sleep_between\":false,\"fix_timeout_s\":180}}",
+                + "\"moving\":{\"interval_s\":10,\"sleep_between\":false,\"fix_timeout_s\":180},"
+                + "\"bluetooth\":{\"enabled\":true,\"interval_s\":610,\"search_s\":61}}",
             json,
             StringComparison.Ordinal);
 
@@ -148,7 +151,8 @@ public class ScheduleBundleSerializationTests
             "\"config_check_s\":3600,\"motion\":{"
                 + "\"enabled\":false,\"threshold_mg\":125,\"speed_kmph\":5,"
                 + "\"wake_wait_s\":300,\"stop_wait_s\":900,"
-                + "\"moving\":{\"interval_s\":20,\"sleep_between\":true,\"fix_timeout_s\":120}}",
+                + "\"moving\":{\"interval_s\":20,\"sleep_between\":true,\"fix_timeout_s\":120},"
+                + "\"bluetooth\":{\"enabled\":false,\"interval_s\":720,\"search_s\":72}}",
             json,
             StringComparison.Ordinal);
     }

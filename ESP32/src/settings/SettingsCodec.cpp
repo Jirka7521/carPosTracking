@@ -22,6 +22,8 @@ const char* const SettingsCodec::kSpeedKey         = "speed_kmph";
 const char* const SettingsCodec::kWakeWaitKey      = "wake_wait_s";
 const char* const SettingsCodec::kStopWaitKey      = "stop_wait_s";
 const char* const SettingsCodec::kMovingKey        = "moving";
+const char* const SettingsCodec::kBluetoothKey     = "bluetooth";
+const char* const SettingsCodec::kSearchKey        = "search_s";
 
 void SettingsCodec::encodeInto(cJSON* object, const DeviceSettings& settings,
                                bool includeVersion) {
@@ -84,6 +86,21 @@ void SettingsCodec::encodeMotion(cJSON* root, const MotionSettings& motion) {
     return;
   }
   encodeMode(moving, motion.moving());
+  encodeBluetooth(object, motion.bluetooth());
+}
+
+void SettingsCodec::encodeBluetooth(cJSON* motion,
+                                    const BluetoothSettings& bluetooth) {
+  cJSON* object = cJSON_AddObjectToObject(motion, kBluetoothKey);
+  if (object == nullptr) {
+    ESP_LOGE(TAG, "encode: out of memory for '%s'", kBluetoothKey);
+    return;
+  }
+  cJSON_AddBoolToObject(object, kEnabledKey, bluetooth.enabled());
+  cJSON_AddNumberToObject(object, kIntervalKey,
+                          static_cast<double>(bluetooth.intervalSeconds()));
+  cJSON_AddNumberToObject(object, kSearchKey,
+                          static_cast<double>(bluetooth.searchSeconds()));
 }
 
 std::string SettingsCodec::encode(const DeviceSettings& settings) {
@@ -299,5 +316,41 @@ bool SettingsCodec::decodeMotion(const cJSON* root, MotionSettings& motion) {
     }
   }
 
+  BluetoothSettings bluetooth = motion.bluetooth();
+  if (decodeBluetooth(object, bluetooth)) {
+    motion.setBluetooth(bluetooth);
+    sawKnownKey = true;
+  }
+
+  return sawKnownKey;
+}
+
+bool SettingsCodec::decodeBluetooth(const cJSON* motion,
+                                    BluetoothSettings& bluetooth) {
+  const cJSON* object = cJSON_GetObjectItemCaseSensitive(motion, kBluetoothKey);
+  if (object == nullptr) {
+    return false;  // an older publisher: the block keeps what it had
+  }
+  if (!cJSON_IsObject(object)) {
+    ESP_LOGW(TAG, "decode: '%s' is not an object - ignored", kBluetoothKey);
+    return false;
+  }
+
+  bool     sawKnownKey = false;
+  uint32_t value       = 0;
+  bool     flag        = false;
+
+  if (readBool(object, kEnabledKey, flag)) {
+    bluetooth.setEnabled(flag);
+    sawKnownKey = true;
+  }
+  if (readUint(object, kIntervalKey, value)) {
+    bluetooth.setIntervalSeconds(value);
+    sawKnownKey = true;
+  }
+  if (readUint(object, kSearchKey, value)) {
+    bluetooth.setSearchSeconds(value);
+    sawKnownKey = true;
+  }
   return sawKnownKey;
 }

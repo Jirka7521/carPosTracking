@@ -205,6 +205,9 @@ internal sealed class DeviceConfigScheduleService : IDeviceConfigScheduleService
             MovingIntervalSeconds = request.MovingIntervalSeconds,
             MovingSleepBetween = request.MovingSleepBetween,
             MovingFixTimeoutSeconds = request.MovingFixTimeoutSeconds,
+            BluetoothEnabled = request.BluetoothEnabled,
+            BluetoothIntervalSeconds = request.BluetoothIntervalSeconds,
+            BluetoothSearchSeconds = request.BluetoothSearchSeconds,
             CreatedByUserId = userId,
             CreatedAt = now,
             UpdatedAt = now,
@@ -272,6 +275,9 @@ internal sealed class DeviceConfigScheduleService : IDeviceConfigScheduleService
         profile.MovingIntervalSeconds = request.MovingIntervalSeconds;
         profile.MovingSleepBetween = request.MovingSleepBetween;
         profile.MovingFixTimeoutSeconds = request.MovingFixTimeoutSeconds;
+        profile.BluetoothEnabled = request.BluetoothEnabled;
+        profile.BluetoothIntervalSeconds = request.BluetoothIntervalSeconds;
+        profile.BluetoothSearchSeconds = request.BluetoothSearchSeconds;
         profile.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync(cancellationToken);
@@ -865,7 +871,10 @@ internal sealed class DeviceConfigScheduleService : IDeviceConfigScheduleService
                 profile.MotionStopWaitSeconds,
                 profile.MovingIntervalSeconds,
                 profile.MovingSleepBetween,
-                profile.MovingFixTimeoutSeconds))
+                profile.MovingFixTimeoutSeconds,
+                profile.BluetoothEnabled,
+                profile.BluetoothIntervalSeconds,
+                profile.BluetoothSearchSeconds))
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -952,7 +961,10 @@ internal sealed class DeviceConfigScheduleService : IDeviceConfigScheduleService
             profile.MotionStopWaitSeconds,
             profile.MovingIntervalSeconds,
             profile.MovingSleepBetween,
-            profile.MovingFixTimeoutSeconds);
+            profile.MovingFixTimeoutSeconds,
+            profile.BluetoothEnabled,
+            profile.BluetoothIntervalSeconds,
+            profile.BluetoothSearchSeconds);
     }
 
     /// <summary>Re-types a failed gate result as a state result, keeping outcome, detail and code.</summary>

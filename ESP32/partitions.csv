@@ -1,0 +1,13 @@
+# Partition table of the 4 MB flash.
+#
+# One big app: there are no over-the-air updates, so nothing needs a second slot, and
+# the Bluetooth stack does not fit into the 1.5 MB of the stock layout.
+#
+# nvs is larger than the stock 24 kB because it holds every Bluetooth pairing key
+# twice (see src/bluetooth/BondVault.h). Its end moves, its start does not - still,
+# erase the flash once when coming from the old layout: `pio run -t erase`.
+#
+# Name,     Type, SubType, Offset,   Size
+nvs,        data, nvs,     0x9000,   0x16000
+phy_init,   data, phy,     0x1f000,  0x1000
+factory,    app,  factory, 0x20000,  0x3E0000

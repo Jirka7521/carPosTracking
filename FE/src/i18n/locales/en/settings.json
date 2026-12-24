@@ -32,11 +32,15 @@
       "intervalParked": "Report every (parked)",
       "wakeWaitHint": "When the accelerometer wakes the tracker, it stays awake this long looking for movement. If the car is moving it reports at the moving interval; if not, it goes back to sleep."
     },
+    "bluetoothHint": "While the car keeps moving, the tracker repeats the search whether or not it found anybody. It needs at least one known Bluetooth device.",
     "configCheckLabel": "Re-check every",
     "configCheckSleepNote": "Deep sleep is on, so this setting does nothing. A sleeping tracker has no connection to re-check — it reads its configuration afresh on every wake, which already makes this redundant.",
     "deviceStillOn": "Device still on {{value}}",
     "everyDuration": "every {{duration}}",
     "field": {
+      "bluetoothEnabled": "Look for known Bluetooth devices when the car moves",
+      "bluetoothIntervalSeconds": "Search again every",
+      "bluetoothSearchSeconds": "Search for up to",
       "configCheckSeconds": "Re-check for settings every",
       "fixTimeoutSeconds": "GNSS lock timeout",
       "intervalSeconds": "Report every",
@@ -58,6 +62,7 @@
     "fixTimeoutHint": "A cold start under a poor sky view can legitimately take minutes. Too short and a parked car never reports; too long and a sleeping tracker burns the battery the sleep was meant to save.",
     "fixTimeoutLabel": "Give up on a lock after",
     "group": {
+      "bluetooth": "Bluetooth search",
       "gnss": "GNSS",
       "motion": "Motion wake",
       "queue": "Undelivered fixes",
@@ -247,7 +252,12 @@
     "wifiSsidHint": "Filling this in also switches <code>kWifiEnabled</code> on. Left empty, WiFi stays off so the tracker does not wait out a connect timeout on every boot."
   },
   "sharing": {
-    "confirmRemove": "Remove access for {{email}}?\nThey will no longer be able to see this device.",
+    "bluetoothKeep": "Keep as known devices",
+    "bluetoothKeepHint": "The tracker goes on recognising them. You can remove them later.",
+    "bluetoothQuestion_one": "They added {{count}} Bluetooth device. What should happen to it?",
+    "bluetoothQuestion_other": "They added {{count}} Bluetooth devices. What should happen to them?",
+    "bluetoothRemove": "Remove what they added",
+    "bluetoothRemoveHint": "The tracker stops recognising them, so a drive with nobody else in the car raises the alert.",
     "invite": {
       "confirmWithdraw": "Withdraw this invitation? Its link stops working at once.",
       "copy": "Copy link",
@@ -270,7 +280,10 @@
     "peopleWithAccess": "People with access",
     "readOnlyNote": "You have Settings permission — you can view who has access, but you need the Share permission to invite or edit users.",
     "remove": "Remove",
+    "removeBody": "They will no longer be able to see this device.",
+    "removeConfirm": "Remove access",
     "removed": "Removed access for {{email}}.",
+    "removeTitle": "Remove {{email}}'s access?",
     "title": "Access Management"
   },
   "sync": {

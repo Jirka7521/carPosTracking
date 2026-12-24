@@ -1,0 +1,120 @@
+{
+  "alert": {
+    "bodyAccelerometer": "The car started moving at {{time}}. The tracker searched and found none of its known devices.",
+    "bodyInterval": "The car was still moving at {{time}} and the tracker found none of its known devices.",
+    "compact": "Moved with no known device nearby — {{time}}",
+    "title": "Moved with no known device nearby"
+  },
+  "category": {
+    "audio": "Headphones",
+    "computer": "Computer",
+    "other": "Other",
+    "phone": "Phone",
+    "tag": "Tag",
+    "watch": "Watch"
+  },
+  "failure": {
+    "error": "Something went wrong while pairing. Try again.",
+    "limitReached": "The tracker has no room for another device. Remove one first.",
+    "notSupported": "This device does not allow pairing with the tracker.",
+    "rejected": "The codes did not match, or the pairing was refused on the device.",
+    "timeout": "It took too long. Keep the device unlocked next to the tracker and try again.",
+    "trackerSilent": "The tracker did not answer. It may be asleep, switched off or out of range."
+  },
+  "form": {
+    "category": "Kind",
+    "name": "Name",
+    "nameHint": "Everyone with access to this tracker sees this name.",
+    "namePlaceholder": "e.g. Jana's phone"
+  },
+  "pairing": {
+    "add": "Add this device",
+    "addAnother": "Add another",
+    "back": "Back",
+    "cancel": "Cancel pairing",
+    "cannotPair": "cannot be paired securely",
+    "codesDiffer": "They differ",
+    "codesMatch": "Codes match",
+    "confirmBody": "Is this the code your device shows?",
+    "confirmHint": "If the device asks, accept the pairing there too.",
+    "connecting": "Connecting to the device…",
+    "connectingBody": "Keep it unlocked next to the tracker. It may ask you to accept the pairing.",
+    "copyableWarning": "This device cannot be paired, so the tracker will recognise it only by its address. Somebody nearby could copy that address and pass as this device.",
+    "done": "Done",
+    "failedTitle": "The device was not added",
+    "hide": "Hide",
+    "keepReady": "Keep the device unlocked next to the tracker, with its Bluetooth settings open.",
+    "notSaved": "This list is not saved.",
+    "pairedBody": "The tracker will recognise it from now on. You can close its Bluetooth settings.",
+    "pairedTitle": "Device added",
+    "pick": "Choose",
+    "scanIntro": "On the device you want to add, open the Bluetooth settings and leave them open so that it can be found.",
+    "scanning": "Looking for devices…",
+    "tagsHint": "Tags such as Samsung SmartTag and AirTag keep changing their address on purpose, so the tracker cannot recognise them.",
+    "title": "Add a Bluetooth device",
+    "unnamed": "Unnamed device",
+    "waitingBody": "A sleeping tracker answers when it next wakes up. Moving the car wakes it sooner. You can hide this window and come back.",
+    "waitingTitle": "Waiting for the tracker…"
+  },
+  "protection": {
+    "copyable": "Can be copied",
+    "secure": "Secure",
+    "weak": "Weaker protection"
+  },
+  "protectionHint": {
+    "copyable": "Recognised only by its address, which somebody nearby could copy.",
+    "secure": "Paired with a code compared on both screens. The tracker recognises it only if it proves it holds the key.",
+    "weak": "Paired without comparing a code, because the device has no screen. Somebody nearby at that moment could have interfered."
+  },
+  "row": {
+    "added": "Added {{date}}",
+    "addedBy": "Added by {{name}}, {{date}}",
+    "lastSeen": "Last seen {{when}}",
+    "missing": "The tracker no longer has this device. Remove it here and add it again.",
+    "neverSeen": "Not seen yet",
+    "removePrompt": "Remove {{name}}? The tracker will stop recognising it. Past trips keep showing it.",
+    "rename": "Rename"
+  },
+  "section": {
+    "add": "Add device",
+    "continue": "Continue",
+    "count": "{{value}} of {{max}}",
+    "empty": "No known devices yet. Until you add one, the tracker does not search and there are no alerts.",
+    "full": "The tracker can know at most {{max}} devices. Remove one to add another.",
+    "intro": "Phones, watches and tags the tracker recognises. When the car moves, the tracker looks for them, and if none is there you get a red alert.",
+    "runningOtherTitle": "Somebody else is adding a device right now",
+    "runningTitle": "You are adding a device",
+    "settingsHint": "How often it searches is set under Reporting & Power.",
+    "title": "Known Bluetooth devices"
+  },
+  "setup": {
+    "createKey": "Set up Bluetooth",
+    "needsFirmwareBody": "Devices can be added once the tracker runs firmware that supports Bluetooth and holds the key below.",
+    "needsFirmwareTitle": "This tracker's firmware does not support Bluetooth yet",
+    "needsKeyBody": "This tracker was registered before the feature existed. It needs a key first, so that it accepts commands only from this server.",
+    "needsKeyTitle": "Bluetooth is not set up for this tracker",
+    "showKey": "Show the public key for the firmware"
+  },
+  "signal": {
+    "medium": "medium signal",
+    "strong": "strong signal",
+    "weak": "weak signal"
+  },
+  "trigger": {
+    "accelerometer": "after a movement",
+    "interval": "regular search"
+  },
+  "trip": {
+    "accuracy": "Times are when a search found the device, so they are only as exact as the search interval.",
+    "noData": "The tracker did not search for known devices during this trip.",
+    "noneBadge": "No known device",
+    "noneBody_one": "{{count}} search during this trip found none of the known devices.",
+    "noneBody_other": "{{count}} searches during this trip found none of the known devices.",
+    "noneTitle": "No known device on this trip",
+    "presentCount_one": "{{count}} present",
+    "presentCount_other": "{{count}} present",
+    "someEmpty_one": "{{count}} of {{total}} searches found nobody.",
+    "someEmpty_other": "{{count}} of {{total}} searches found nobody.",
+    "title": "Known devices during this trip"
+  }
+}

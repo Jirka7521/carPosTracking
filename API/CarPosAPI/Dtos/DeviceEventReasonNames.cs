@@ -76,4 +76,19 @@ public static class DeviceEventReasonNames
 
     /// <summary>Motion: a configuration switched motion wake off. Normal.</summary>
     public const string MotionOff = "motionOff";
+
+    /// <summary>Bluetooth: a search found at least one known device. Normal.</summary>
+    public const string Found = "found";
+
+    /// <summary>Bluetooth: the car moved and no known device was there. Alert.</summary>
+    public const string NotFound = "notFound";
+
+    /// <summary>Bluetooth: somebody paired a device. Normal.</summary>
+    public const string DeviceAdded = "deviceAdded";
+
+    /// <summary>Bluetooth: somebody renamed a device. Normal.</summary>
+    public const string DeviceRenamed = "deviceRenamed";
+
+    /// <summary>Bluetooth: somebody removed a device. Normal.</summary>
+    public const string DeviceRemoved = "deviceRemoved";
 }

@@ -37,4 +37,10 @@ public static class DeviceEventKindNames
     /// parked again, or motion wake switched on or off.
     /// </summary>
     public const string Motion = "motion";
+
+    /// <summary>
+    /// Known Bluetooth devices: the tracker searched for them, or somebody added, renamed
+    /// or removed one.
+    /// </summary>
+    public const string Bluetooth = "bluetooth";
 }

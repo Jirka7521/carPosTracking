@@ -31,7 +31,8 @@ MotionTracker::MotionTracker()
       deadlineUs_(0),
       checkStartedUs_(0),
       checkPublished_(false),
-      checkAnchorPending_(false) {}
+      checkAnchorPending_(false),
+      startedByAccelerometer_(false) {}
 
 void MotionTracker::begin(const DeviceSettings& settings) {
   const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
@@ -79,6 +80,7 @@ void MotionTracker::begin(const DeviceSettings& settings) {
   }
 
   startChecking(settings, wakeReason(cause), MotionChange::Checking);
+  startedByAccelerometer_ = cause == ESP_SLEEP_WAKEUP_EXT1;
 }
 
 void MotionTracker::setChangeHandler(ChangeHandler handler) {
@@ -94,10 +96,12 @@ void MotionTracker::update(const DeviceSettings& settings) {
   enabled_ = wanted;
   if (enabled_) {
     // Nothing says the car is parked, so find out rather than assume.
+    startedByAccelerometer_ = false;
     startChecking(settings, "motion wake switched on", MotionChange::MotionOn);
   } else {
-    state_              = State::Standby;
-    checkAnchorPending_ = false;
+    state_                  = State::Standby;
+    checkAnchorPending_     = false;
+    startedByAccelerometer_ = false;
     ESP_LOGI(TAG, "motion wake switched off - standby settings from now on.");
     report(MotionChange::MotionOff);
   }
@@ -155,6 +159,7 @@ bool MotionTracker::onFix(const DeviceSettings& settings, bool haveFix,
 
 void MotionTracker::onActivity(const DeviceSettings& settings) {
   if (enabled_ && state_ == State::Standby) {
+    startedByAccelerometer_ = true;
     startChecking(settings, "accelerometer activity", MotionChange::Activity);
   }
 }
@@ -175,7 +180,8 @@ bool MotionTracker::evaluate() {
   } else {
     ESP_LOGI(TAG, "stationary for the whole stop window - MOVING -> STANDBY.");
   }
-  state_ = State::Standby;
+  state_                  = State::Standby;
+  startedByAccelerometer_ = false;
   report(wasChecking ? MotionChange::NoMotion : MotionChange::Stopped);
   return true;
 }

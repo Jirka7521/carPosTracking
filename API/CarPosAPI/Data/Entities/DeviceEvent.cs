@@ -2,10 +2,12 @@ namespace CarPosAPI.Data.Entities;
 
 /// <summary>
 /// One entry in a device's history: it went offline (and why), it came back from a
-/// reset worth knowing about, it woke from deep sleep, or its motion-wake state machine
-/// moved on (checking, moving, parked). Written only by the status ingest
+/// reset worth knowing about, it woke from deep sleep, its motion-wake state machine
+/// moved on (checking, moving, parked), it searched for known Bluetooth devices, or
+/// somebody changed the list of those. Written by the status ingest
 /// (<see cref="Services.Ingest.DeviceStatusWriter"/>) from the device's own status
-/// messages and its Last Will; read by the dashboard's Events tab and status badge.
+/// messages and its Last Will, and by <c>Services.Bluetooth</c> for the list changes;
+/// read by the dashboard's Events tab and status badge.
 /// Mapped by <see cref="Configurations.DeviceEventConfiguration"/>.
 ///
 /// <para>
@@ -46,7 +48,7 @@ public sealed class DeviceEvent
     /// </summary>
     public DateTime OccurredAt { get; set; }
 
-    /// <summary><see cref="Dtos.DeviceEventKindNames"/> — offline, restart, wake or motion.</summary>
+    /// <summary><see cref="Dtos.DeviceEventKindNames"/> — offline, restart, wake, motion or bluetooth.</summary>
     public string Kind { get; set; } = string.Empty;
 
     /// <summary><see cref="Dtos.DeviceEventReasonNames"/>.</summary>
@@ -69,4 +71,22 @@ public sealed class DeviceEvent
 
     /// <summary>A short machine code qualifying an error (e.g. <c>gnss_init</c>), or null.</summary>
     public string? Detail { get; set; }
+
+    /// <summary>
+    /// Who did it (FK), for the entries a person causes - a Bluetooth device added, renamed
+    /// or removed. Null for everything the tracker reports, and once that account is erased.
+    /// </summary>
+    public int? ActorUserId { get; set; }
+
+    /// <summary>Navigation to the person who did it.</summary>
+    public User? Actor { get; set; }
+
+    /// <summary>
+    /// The name of the Bluetooth device the entry is about, as it was at the time - a log
+    /// must not rewrite itself when the device is renamed later.
+    /// </summary>
+    public string? SubjectName { get; set; }
+
+    /// <summary>For a rename, the name before it.</summary>
+    public string? PreviousName { get; set; }
 }

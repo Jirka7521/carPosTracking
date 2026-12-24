@@ -16,6 +16,7 @@ using CarPosAPI.Middleware;
 using CarPosAPI.Options;
 using CarPosAPI.Services.Auth;
 using CarPosAPI.Services.Authorization;
+using CarPosAPI.Services.Bluetooth;
 using CarPosAPI.Services.Devices;
 using CarPosAPI.Services.Health;
 using CarPosAPI.Services.Ingest;
@@ -263,6 +264,13 @@ builder.Services.AddSingleton<IIngestPipeline, IngestPipeline>();
 builder.Services.AddSingleton<DeviceStatusValidator>();
 builder.Services.AddSingleton<IDeviceStatusWriter, DeviceStatusWriter>();
 builder.Services.AddSingleton<IStatusIngestPipeline, StatusIngestPipeline>();
+// Known Bluetooth devices. The tracker's half of the conversation runs in the ingest, so
+// everything it touches is a singleton - the pairing sessions above all, which exist only
+// in this process's memory and are shared with the scoped services below.
+builder.Services.AddSingleton<ICommandPublisher, MqttCommandPublisher>();
+builder.Services.AddSingleton<IBluetoothCommandSender, BluetoothCommandSender>();
+builder.Services.AddSingleton<BluetoothPairingStore>();
+builder.Services.AddSingleton<IBluetoothTrackerSync, BluetoothTrackerSync>();
 builder.Services.AddSingleton<MqttConnectionState>();
 builder.Services.AddHostedService<MqttIngestService>();
 
@@ -311,6 +319,10 @@ builder.Services.AddScoped<IDeviceService, DeviceService>();
 builder.Services.AddScoped<IDeviceConfigService, DeviceConfigService>();
 builder.Services.AddScoped<IPositionQueryService, PositionQueryService>();
 builder.Services.AddScoped<IDeviceEventQueryService, DeviceEventQueryService>();
+builder.Services.AddScoped<IBluetoothDeviceService, BluetoothDeviceService>();
+builder.Services.AddScoped<IBluetoothPairingService, BluetoothPairingService>();
+builder.Services.AddScoped<IBluetoothPresenceReader, BluetoothPresenceReader>();
+builder.Services.AddScoped<IBluetoothFreshnessReader, BluetoothFreshnessReader>();
 builder.Services.AddScoped<IAccessService, AccessService>();
 // The only way a grant comes into being: an invitation its recipient accepts.
 builder.Services.AddScoped<IAccessInvitationService, AccessInvitationService>();

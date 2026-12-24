@@ -128,6 +128,27 @@ internal static class DeviceEventClassifier
                 DeviceEventKindNames.Motion, DeviceEventReasonNames.MotionOff, DeviceEventSeverityNames.Normal),
         };
 
+    /// <summary>
+    /// Outcome of a search for known Bluetooth devices → stored event. Coming up empty is an
+    /// alert: the tracker only searches while the car moves, so somebody is driving it whom
+    /// nothing in the car vouches for.
+    /// </summary>
+    private static readonly Dictionary<string, DeviceEventClassification> s_bluetoothOutcomes =
+        new Dictionary<string, DeviceEventClassification>(StringComparer.Ordinal)
+        {
+            ["found"] = new DeviceEventClassification(
+                DeviceEventKindNames.Bluetooth, DeviceEventReasonNames.Found, DeviceEventSeverityNames.Normal),
+            ["not_found"] = new DeviceEventClassification(
+                DeviceEventKindNames.Bluetooth, DeviceEventReasonNames.NotFound, DeviceEventSeverityNames.Alert),
+        };
+
+    /// <summary>
+    /// A search that found none of the devices this server knows - what
+    /// <see cref="DeviceStatusWriter"/> records when the only ones that answered had already
+    /// been removed.
+    /// </summary>
+    public static DeviceEventClassification BluetoothNotFound => s_bluetoothOutcomes["not_found"];
+
     /// <summary>Classifies a device's offline reason.</summary>
     /// <param name="deviceReason">The firmware's word, e.g. <c>battery_low</c>.</param>
     /// <param name="classification">The stored event when the method returns true.</param>
@@ -159,6 +180,17 @@ internal static class DeviceEventClassifier
         [NotNullWhen(true)] out DeviceEventClassification? classification)
     {
         return s_motionSteps.TryGetValue(deviceReason, out classification);
+    }
+
+    /// <summary>Classifies the outcome of a search for known Bluetooth devices.</summary>
+    /// <param name="deviceReason">The firmware's word, e.g. <c>not_found</c>.</param>
+    /// <param name="classification">The stored event when the method returns true.</param>
+    /// <returns>False for a word the firmware is not known to send.</returns>
+    public static bool TryClassifyBluetooth(
+        string deviceReason,
+        [NotNullWhen(true)] out DeviceEventClassification? classification)
+    {
+        return s_bluetoothOutcomes.TryGetValue(deviceReason, out classification);
     }
 
     /// <summary>Classifies the reset cause carried by an online message.</summary>

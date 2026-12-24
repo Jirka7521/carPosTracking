@@ -60,6 +60,8 @@ public sealed class DataExportShapeTests
         typeof(JourneyExportRow),
         typeof(LocationRuleExportRow),
         typeof(TripSettingsExportRow),
+        typeof(BluetoothDeviceExportRow),
+        typeof(BluetoothSearchExportRow),
     ];
 
     [Theory]
@@ -118,6 +120,9 @@ public sealed class DataExportShapeTests
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             null,
             0,
+            null,
+            false,
+            [],
             null);
 
         AccessInvitationExportRow invitation = new AccessInvitationExportRow(

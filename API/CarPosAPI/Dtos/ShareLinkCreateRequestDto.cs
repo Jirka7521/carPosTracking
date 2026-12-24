@@ -18,6 +18,14 @@ namespace CarPosAPI.Dtos;
 /// <param name="Scope">One of <see cref="ShareScopeNames"/>. Unrecognised values are refused rather than defaulted.</param>
 /// <param name="IncludeSpeed">Whether speed travels with each fix.</param>
 /// <param name="IncludeBattery">Whether the battery percentage travels with each fix.</param>
+/// <param name="BluetoothDeviceIds">
+/// Show a fix only while at least one of these known devices was in the car. Null for no
+/// such condition; an empty list is refused, so that it can never mean "show everything".
+/// </param>
+/// <param name="Zone">
+/// Show a fix only inside this polygon: its corners in order, the first one not repeated.
+/// Null for no such condition. With both conditions set, both must hold.
+/// </param>
 public sealed record ShareLinkCreateRequestDto(
     [Required]
     [StringLength(64, MinimumLength = 1)]
@@ -38,4 +46,8 @@ public sealed record ShareLinkCreateRequestDto(
 
     bool IncludeSpeed,
 
-    bool IncludeBattery);
+    bool IncludeBattery,
+
+    IReadOnlyList<Guid>? BluetoothDeviceIds,
+
+    IReadOnlyList<ShareZonePointDto>? Zone);

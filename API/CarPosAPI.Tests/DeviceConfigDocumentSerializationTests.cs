@@ -40,7 +40,8 @@ public class DeviceConfigDocumentSerializationTests
                 3,
                 240,
                 600,
-                new DeviceModeDocumentDto(10, false, 150)));
+                new DeviceModeDocumentDto(10, false, 150),
+                new DeviceBluetoothDocumentDto(true, 610, 61)));
     }
 
     [Fact]
@@ -50,13 +51,14 @@ public class DeviceConfigDocumentSerializationTests
         // explicit JsonPropertyName attributes are the only thing deciding the spelling.
         string json = JsonSerializer.Serialize(Sample());
 
-        // One string, order included: "motion" is the last member and "moving" the last
-        // member of "motion", exactly as the firmware's example documents show it.
+        // One string, order included: "motion" is the last member and "moving" then
+        // "bluetooth" the last members of "motion", exactly as the firmware's example documents show it.
         Assert.Contains(
             "\"config_check_s\":3600,\"motion\":{"
                 + "\"enabled\":true,\"threshold_mg\":63,\"speed_kmph\":3,"
                 + "\"wake_wait_s\":240,\"stop_wait_s\":600,"
-                + "\"moving\":{\"interval_s\":10,\"sleep_between\":false,\"fix_timeout_s\":150}}}",
+                + "\"moving\":{\"interval_s\":10,\"sleep_between\":false,\"fix_timeout_s\":150},"
+                + "\"bluetooth\":{\"enabled\":true,\"interval_s\":610,\"search_s\":61}}}",
             json,
             StringComparison.Ordinal);
     }
@@ -106,7 +108,7 @@ public class DeviceConfigDocumentSerializationTests
     [Fact]
     public void ARevisionMapsEachColumnToItsOwnKey()
     {
-        // The factory is eight values of mostly the same type in a row, which is
+        // The factory is eleven values of mostly the same type in a row, which is
         // exactly the shape in which two get swapped without anything failing to
         // compile. Every column here holds a different number for that reason.
         DeviceConfigVersion revision = new DeviceConfigVersion
@@ -119,6 +121,9 @@ public class DeviceConfigDocumentSerializationTests
             MovingIntervalSeconds = 105,
             MovingSleepBetween = true,
             MovingFixTimeoutSeconds = 106,
+            BluetoothEnabled = true,
+            BluetoothIntervalSeconds = 107,
+            BluetoothSearchSeconds = 108,
         };
 
         string json = JsonSerializer.Serialize(DeviceMotionDocumentFactory.Create(revision));
@@ -126,7 +131,8 @@ public class DeviceConfigDocumentSerializationTests
         Assert.Equal(
             "{\"enabled\":true,\"threshold_mg\":101,\"speed_kmph\":102,\"wake_wait_s\":103,"
                 + "\"stop_wait_s\":104,\"moving\":{\"interval_s\":105,\"sleep_between\":true,"
-                + "\"fix_timeout_s\":106}}",
+                + "\"fix_timeout_s\":106},\"bluetooth\":{\"enabled\":true,\"interval_s\":107,"
+                + "\"search_s\":108}}",
             json);
     }
 
@@ -134,7 +140,7 @@ public class DeviceConfigDocumentSerializationTests
     public void AllThreeSourcesOfTheMotionBlockAgree()
     {
         // The revision, the profile and the dashboard's flat shape describe the same
-        // eight settings, and the publishers pick whichever one they happen to have.
+        // eleven settings, and the publishers pick whichever one they happen to have.
         // If the three overloads ever disagreed, the same settings would reach the
         // device differently depending on which code path delivered them.
         DeviceConfigVersion revision = new DeviceConfigVersion
@@ -147,6 +153,9 @@ public class DeviceConfigDocumentSerializationTests
             MovingIntervalSeconds = 205,
             MovingSleepBetween = true,
             MovingFixTimeoutSeconds = 206,
+            BluetoothEnabled = false,
+            BluetoothIntervalSeconds = 207,
+            BluetoothSearchSeconds = 208,
         };
 
         DeviceConfigProfile profile = new DeviceConfigProfile
@@ -159,6 +168,9 @@ public class DeviceConfigDocumentSerializationTests
             MovingIntervalSeconds = revision.MovingIntervalSeconds,
             MovingSleepBetween = revision.MovingSleepBetween,
             MovingFixTimeoutSeconds = revision.MovingFixTimeoutSeconds,
+            BluetoothEnabled = revision.BluetoothEnabled,
+            BluetoothIntervalSeconds = revision.BluetoothIntervalSeconds,
+            BluetoothSearchSeconds = revision.BluetoothSearchSeconds,
         };
 
         DeviceConfigValuesDto values = new DeviceConfigValuesDto(
@@ -176,7 +188,10 @@ public class DeviceConfigDocumentSerializationTests
             revision.MotionStopWaitSeconds,
             revision.MovingIntervalSeconds,
             revision.MovingSleepBetween,
-            revision.MovingFixTimeoutSeconds);
+            revision.MovingFixTimeoutSeconds,
+            revision.BluetoothEnabled,
+            revision.BluetoothIntervalSeconds,
+            revision.BluetoothSearchSeconds);
 
         DeviceMotionDocumentDto fromRevision = DeviceMotionDocumentFactory.Create(revision);
 

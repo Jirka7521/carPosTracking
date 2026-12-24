@@ -40,8 +40,8 @@ local and say so.
 ```
 Program.cs     composition root only: DI, auth, middleware, CLI modes (schema-sync, import-device-key, rotate-master-key, create-registration-invite)
 Controllers/   thin, one per resource; derive from ApiControllerBase
-Services/<Feature>/   business rules + interfaces: Auth, Authorization, Common, Devices,
-               Health, Ingest, Positions, Privacy, Provisioning, Scheduling, Security, Sharing,
+Services/<Feature>/   business rules + interfaces: Auth, Authorization, Bluetooth, Common,
+               Devices, Health, Ingest, Positions, Privacy, Provisioning, Scheduling, Security, Sharing,
                Trips
 Data/          CarPosDbContext · Entities/ · Configurations/ (IEntityTypeConfiguration) · Migrations/ · SchemaSync/
 Dtos/          request/response records — the wire contract, one per file
@@ -104,6 +104,9 @@ dotnet format                       # before finishing
 - **Authorize the resource, not just the request.** Every device / position / access /
   schedule operation re-checks the caller's grant; the `permissions` flags clients get
   are UX hints only. This is the most likely place to introduce a real vulnerability.
+- **A Bluetooth device becomes known only through a pairing session started on the
+  dashboard** (`Services/Bluetooth/BluetoothTrackerSync`); one a tracker reports unasked
+  is told to be forgotten. Nearby devices seen by a scan are never stored or logged.
 - A device the caller can't see answers **404, not 403** (403 confirms the id exists).
 - Deleting a device is a **soft delete**. The only physical deletes are the two GDPR
   erasure paths: `DELETE /api/me` and `DELETE /api/devices/{id}/positions`
@@ -114,8 +117,8 @@ dotnet format                       # before finishing
   `DataExportShapeTests` fails if a hash or key gets a field.
 - `deviceId` is stored **exact-case** (MQTT topics are case-sensitive); user email is
   lower-cased.
-- **Device RSA private keys** (encrypted at rest by `Services/Security/MasterKeyProtector`)
-  are never selected into a DTO, logged, returned or used as an OpenAPI example.
+- **Device RSA private keys and Bluetooth command keys** (encrypted at rest by
+  `Services/Security/MasterKeyProtector`) are never selected into a DTO, logged, returned or used as an OpenAPI example.
 
 ## Configuration & secrets
 

@@ -133,6 +133,9 @@ internal sealed class DeviceConfigRevisionWriter : IDeviceConfigRevisionWriter
                         MovingIntervalSeconds = values.MovingIntervalSeconds,
                         MovingSleepBetween = values.MovingSleepBetween,
                         MovingFixTimeoutSeconds = values.MovingFixTimeoutSeconds,
+                        BluetoothEnabled = values.BluetoothEnabled,
+                        BluetoothIntervalSeconds = values.BluetoothIntervalSeconds,
+                        BluetoothSearchSeconds = values.BluetoothSearchSeconds,
                         CreatedByUserId = authorUserId,
                         CreatedAt = DateTime.UtcNow,
                         Source = source,
@@ -218,6 +221,9 @@ internal sealed class DeviceConfigRevisionWriter : IDeviceConfigRevisionWriter
             && stored.MotionStopWaitSeconds == values.MotionStopWaitSeconds
             && stored.MovingIntervalSeconds == values.MovingIntervalSeconds
             && stored.MovingSleepBetween == values.MovingSleepBetween
-            && stored.MovingFixTimeoutSeconds == values.MovingFixTimeoutSeconds;
+            && stored.MovingFixTimeoutSeconds == values.MovingFixTimeoutSeconds
+            && stored.BluetoothEnabled == values.BluetoothEnabled
+            && stored.BluetoothIntervalSeconds == values.BluetoothIntervalSeconds
+            && stored.BluetoothSearchSeconds == values.BluetoothSearchSeconds;
     }
 }

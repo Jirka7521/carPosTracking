@@ -577,7 +577,10 @@ internal sealed class AccessInvitationService : IAccessInvitationService
             grant.CanDelete,
             grant.CanShare,
             grant.CanModifySettings,
-            grant.IsOwner);
+            grant.IsOwner,
+            // The answer to the person who just accepted. Whatever they may have added under
+            // an earlier grant is counted where it matters: in the sharing list.
+            BluetoothDeviceCount: 0);
     }
 
     /// <summary>An account as the grant policy sees it.</summary>

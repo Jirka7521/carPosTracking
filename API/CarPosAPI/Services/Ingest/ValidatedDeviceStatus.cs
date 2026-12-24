@@ -14,10 +14,26 @@ namespace CarPosAPI.Services.Ingest;
 /// <param name="BatteryPct">Battery percent 0–100 (0 = charging), or null.</param>
 /// <param name="SleepSeconds">Expected time away in seconds, or null.</param>
 /// <param name="Detail">Error detail code, or null.</param>
+/// <param name="CommandNonce">
+/// With an online message: what commands for this connection must carry, or null when the
+/// firmware takes none.
+/// </param>
+/// <param name="KnownBluetoothReferences">
+/// With an online message: ids of the Bluetooth devices the tracker keeps, or null when it
+/// did not say.
+/// </param>
+/// <param name="BluetoothSearch">The search this message reports, or null.</param>
+/// <param name="BluetoothPairing">The pairing progress this message reports, or null.</param>
+/// <param name="ForgottenBluetoothReference">The known device the tracker has erased, or null.</param>
 internal sealed record ValidatedDeviceStatus(
     bool IsOnline,
     DeviceEventClassification? Event,
     DateTime? DeviceTimeUtc,
     int? BatteryPct,
     int? SleepSeconds,
-    string? Detail);
+    string? Detail,
+    string? CommandNonce = null,
+    IReadOnlyList<Guid>? KnownBluetoothReferences = null,
+    ValidatedBluetoothSearch? BluetoothSearch = null,
+    ValidatedBluetoothPairing? BluetoothPairing = null,
+    Guid? ForgottenBluetoothReference = null);

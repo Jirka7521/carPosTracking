@@ -41,7 +41,12 @@ public interface IAccessService
     /// <summary>Revokes a grant (soft — the row is deactivated, not deleted).</summary>
     /// <param name="userId">The authenticated caller; needs <c>CanShare</c> on the grant's device.</param>
     /// <param name="accessId">The grant being revoked.</param>
+    /// <param name="removeBluetoothDevices">Whether the Bluetooth devices that person added go too.</param>
     /// <param name="cancellationToken">Cancels the database work.</param>
     /// <returns>Success, or the reason the caller may not revoke it.</returns>
-    Task<OperationResult<bool>> RevokeAsync(int userId, int accessId, CancellationToken cancellationToken);
+    Task<OperationResult<bool>> RevokeAsync(
+        int userId,
+        int accessId,
+        bool removeBluetoothDevices,
+        CancellationToken cancellationToken);
 }

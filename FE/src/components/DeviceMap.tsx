@@ -59,6 +59,9 @@ type DeviceMapProps = {
   // Absent keeps the pin blue — a trip's end. The caller works it out with
   // hooks/useIsOverdue, so its legend and this pin always agree.
   isOverdue?: boolean
+  // The red pin's tooltip, when the usual one would say too much: it blames a
+  // silent tracker, which a share visitor cannot be told as a fact.
+  overdueTitle?: string
   // Whether this viewer already said "always". Read once, at mount — so the
   // caller must know the answer before it renders this component.
   hasStandingConsent: boolean
@@ -84,6 +87,7 @@ type MapState = {
   // Whether the pin should be red. Mirrors the prop, so code running outside
   // React (a reload's overlay update) can read it.
   isOverdue:    boolean
+  overdueTitle: string | undefined
   polyline:     google.maps.Polyline | null
   // The fixes behind the line, for finding the one nearest a click and for
   // framing the map
@@ -319,15 +323,18 @@ function paintLatestPin(state: MapState): void {
   state.latestMarker.setIcon(createPinSymbol(g, pin.color, pin.scale))
   // The marker lives outside React, so its tooltip comes from the i18next
   // singleton, like the info window's text.
-  state.latestMarker.setTitle(isRed ? i18n.t('device:map.overdueTitle') : i18n.t('device:map.latestTitle'))
+  state.latestMarker.setTitle(
+    isRed ? (state.overdueTitle ?? i18n.t('device:map.overdueTitle')) : i18n.t('device:map.latestTitle'),
+  )
   state.pinIsRed = isRed
 }
 
 // Records the caller's answer on the state and repaints the pin for it. A module
 // function rather than inline in the effect, because the state object is
 // mutated and the hooks lint rightly refuses that inside a hook's own body.
-function setPinOverdue(state: MapState, isOverdue: boolean): void {
+function setPinOverdue(state: MapState, isOverdue: boolean, overdueTitle: string | undefined): void {
   state.isOverdue = isOverdue
+  state.overdueTitle = overdueTitle
   paintLatestPin(state)
 }
 
@@ -455,6 +462,7 @@ function DeviceMap({
   apiKey,
   fitToken,
   isOverdue = false,
+  overdueTitle,
   hasStandingConsent,
   onGrantStandingConsent,
   consentScope,
@@ -480,6 +488,7 @@ function DeviceMap({
       latestKey:     null,
       pinIsRed:      null,
       isOverdue:     false,
+      overdueTitle:  undefined,
       polyline:      null,
       positions:     [],
       infoWindow:    null,
@@ -493,7 +502,7 @@ function DeviceMap({
   // Repaints the pin whenever the caller's answer flips — its hook times that, so
   // a tracker that goes quiet turns red without a reload. Declared before the
   // loader so the answer is on the state before the first overlay update reads it.
-  useEffect(() => setPinOverdue(mapState, isOverdue), [mapState, isOverdue])
+  useEffect(() => setPinOverdue(mapState, isOverdue, overdueTitle), [mapState, isOverdue, overdueTitle])
 
   useEffect(() => {
     if (!apiKey || !hasConsented) {

@@ -17,7 +17,8 @@ public enum ShareScope
 {
     /// <summary>
     /// Only the newest fix inside the window — one pin, refreshing. No route, no
-    /// history, nothing about where the vehicle has been.
+    /// history, nothing about where the vehicle has been. On a link with conditions, the
+    /// newest fix that met them: the pin stays there once they stop holding.
     /// </summary>
     LatestOnly = 0,
 

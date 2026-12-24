@@ -381,6 +381,7 @@ export function SharePage() {
             apiKey={runtimeConfig.googleMapsApiKey}
             fitToken={0}
             isOverdue={isPinOverdue}
+            overdueTitle={t('share:visitor.legendOverdue')}
             hasStandingConsent={hasStandingMapsConsent}
             onGrantStandingConsent={handleGrantMapsConsent}
             consentScope="browser"

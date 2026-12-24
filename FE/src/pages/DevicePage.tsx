@@ -57,6 +57,7 @@ import { BatteryBadge } from '../components/BatteryBadge'
 import { AccessCountBadge } from '../components/AccessCountBadge'
 import { DeviceLinkBadge } from '../components/DeviceLinkBadge'
 import { DeviceAddress } from '../components/DeviceAddress'
+import { BluetoothAlertNotice } from '../components/BluetoothAlertNotice'
 import { useAccountMapsConsent } from '../hooks/useAccountMapsConsent'
 import { useAutoRefresh } from '../hooks/useAutoRefresh'
 import type { AutoRefresh } from '../hooks/useAutoRefresh'
@@ -288,6 +289,9 @@ export function DevicePage() {
             </span>
           </div>
         </div>
+
+        {/* The red alert, above the tabs so it is seen whichever one is open. */}
+        <BluetoothAlertNotice alert={device.bluetoothAlert} />
       </div>
 
       {/*

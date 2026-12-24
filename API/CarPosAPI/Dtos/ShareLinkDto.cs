@@ -27,6 +27,12 @@ namespace CarPosAPI.Dtos;
 /// counter is the only signal they get, since nothing about the visitor is stored.
 /// </param>
 /// <param name="LockedUntil">While in the future, the link is refusing codes (UTC).</param>
+/// <param name="BluetoothDevices">
+/// The devices of which one must be in the car for a fix to be shown, or null without that
+/// condition. It has no bearing on <paramref name="Status"/>, and neither has
+/// <paramref name="Zone"/>.
+/// </param>
+/// <param name="Zone">The corners of the area a fix must lie in, or null without one.</param>
 public sealed record ShareLinkDto(
     Guid Id,
     string DeviceId,
@@ -42,4 +48,6 @@ public sealed record ShareLinkDto(
     int SuccessfulRedeems,
     DateTime? LastAccessedAt,
     int FailedAttempts,
-    DateTime? LockedUntil);
+    DateTime? LockedUntil,
+    IReadOnlyList<ShareLinkBluetoothDeviceDto>? BluetoothDevices,
+    IReadOnlyList<ShareZonePointDto>? Zone);

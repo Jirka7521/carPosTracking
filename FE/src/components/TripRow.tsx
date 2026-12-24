@@ -10,7 +10,9 @@
 //
 // The small markers say why a trip may look odd: 🟢 still being driven, 📌 put
 // where it is by hand, 📍 put there by a place rule, ⚠ the tracker went quiet
-// for part of it.
+// for part of it. A red "No known device" badge marks a trip on which no search
+// found any of the tracker's known Bluetooth devices; otherwise the ones that were
+// there are named under the times.
 // ============================================================
 
 import { Link } from 'react-router-dom'
@@ -45,7 +47,7 @@ export function TripRow({
   journeyName,
   ruleLabel,
 }: TripRowProps) {
-  const { t } = useTranslation('trips')
+  const { t } = useTranslation(['trips', 'bluetooth'])
 
   const timeRange: string = describeTripTimes(trip)
   const ruleTitle: string | null =
@@ -82,6 +84,11 @@ export function TripRow({
             ) : (
               <span className="trip-row-time">{timeRange}</span>
             )}
+            {trip.bluetooth?.status === 'none' ? (
+              <span className="trip-badge trip-badge--alert" title={t('bluetooth:trip.noneTitle')}>
+                🚨 {t('bluetooth:trip.noneBadge')}
+              </span>
+            ) : null}
             {trip.journeyPinned ? (
               <span
                 className="trip-row-marker"
@@ -111,6 +118,11 @@ export function TripRow({
           {journeyName !== null ? (
             <span className="trip-row-journey" title={t('row.journeyTitle', { name: journeyName })}>
               🧭 {journeyName}
+            </span>
+          ) : null}
+          {trip.bluetooth?.status === 'known' ? (
+            <span className="trip-row-journey" title={t('bluetooth:trip.title')}>
+              📱 {trip.bluetooth.devices.map((known) => known.name).join(', ')}
             </span>
           ) : null}
         </span>

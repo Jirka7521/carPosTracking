@@ -221,6 +221,36 @@ public static class DeviceConfigRules
     public const int DefaultMovingFixTimeoutSeconds = 180;
 
     /// <summary>
+    /// Factory default for the Bluetooth search. On, because it does nothing until a
+    /// device has been paired - and once one has, looking for it is the whole point.
+    /// </summary>
+    public const bool DefaultBluetoothEnabled = true;
+
+    /// <summary>Minimum seconds between two Bluetooth searches (1 min).</summary>
+    public const int MinBluetoothIntervalSeconds = 60;
+
+    /// <summary>Maximum seconds between two Bluetooth searches (24 h).</summary>
+    public const int MaxBluetoothIntervalSeconds = 86400;
+
+    /// <summary>
+    /// Factory default seconds between two Bluetooth searches (10 min) - often enough to
+    /// notice somebody getting out, rarely enough not to compete with WiFi for the radio.
+    /// </summary>
+    public const int DefaultBluetoothIntervalSeconds = 600;
+
+    /// <summary>
+    /// Shortest allowed search, in seconds. Calling one absent device takes up to about
+    /// five, so anything less would give up before the first answer could arrive.
+    /// </summary>
+    public const int MinBluetoothSearchSeconds = 10;
+
+    /// <summary>Longest allowed search, in seconds (5 min).</summary>
+    public const int MaxBluetoothSearchSeconds = 300;
+
+    /// <summary>Factory default for how long one search may take, in seconds.</summary>
+    public const int DefaultBluetoothSearchSeconds = 60;
+
+    /// <summary>
     /// Version number every device's first configuration row is created with.
     /// Versions are per device and strictly increasing; there is no version 0.
     /// </summary>

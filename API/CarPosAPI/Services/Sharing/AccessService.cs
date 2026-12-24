@@ -2,6 +2,7 @@ using CarPosAPI.Data;
 using CarPosAPI.Data.Entities;
 using CarPosAPI.Dtos;
 using CarPosAPI.Services.Authorization;
+using CarPosAPI.Services.Bluetooth;
 using CarPosAPI.Services.Common;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,19 +26,23 @@ internal sealed class AccessService : IAccessService
 {
     private readonly CarPosDbContext _context;
     private readonly IDeviceAccessAuthorizer _authorizer;
+    private readonly IBluetoothCommandSender _bluetoothSender;
     private readonly ILogger<AccessService> _logger;
 
     /// <summary>Creates the service.</summary>
     /// <param name="context">Scoped database context.</param>
     /// <param name="authorizer">Resolves the caller's grant on a device.</param>
+    /// <param name="bluetoothSender">Tells the tracker to forget Bluetooth devices removed with a grant.</param>
     /// <param name="logger">Structured logger.</param>
     public AccessService(
         CarPosDbContext context,
         IDeviceAccessAuthorizer authorizer,
+        IBluetoothCommandSender bluetoothSender,
         ILogger<AccessService> logger)
     {
         _context = context;
         _authorizer = authorizer;
+        _bluetoothSender = bluetoothSender;
         _logger = logger;
     }
 
@@ -75,7 +80,10 @@ internal sealed class AccessService : IAccessService
                 access.CanDelete,
                 access.CanShare,
                 access.CanModifySettings,
-                access.IsOwner))
+                access.IsOwner,
+                _context.BluetoothDevices.Count(device => device.DeviceId == access.DeviceId
+                    && device.AddedByUserId == access.UserId
+                    && device.RemovedAt == null)))
             .ToListAsync(cancellationToken);
 
         return OperationResult<IReadOnlyList<AccessDto>>.Success(grants);
@@ -152,13 +160,20 @@ internal sealed class AccessService : IAccessService
             caller.DeviceId,
             linksRevoked);
 
-        return OperationResult<AccessDto>.Success(ToDto(grant, caller.DeviceId));
+        int bluetoothDevices = await _context.BluetoothDevices.CountAsync(
+            device => device.DeviceId == grant.DeviceId
+                && device.AddedByUserId == grant.UserId
+                && device.RemovedAt == null,
+            cancellationToken);
+
+        return OperationResult<AccessDto>.Success(ToDto(grant, caller.DeviceId, bluetoothDevices));
     }
 
     /// <inheritdoc />
     public async Task<OperationResult<bool>> RevokeAsync(
         int userId,
         int accessId,
+        bool removeBluetoothDevices,
         CancellationToken cancellationToken)
     {
         GrantLookup lookup = await LoadGrantAsync(userId, accessId, cancellationToken);
@@ -204,14 +219,25 @@ internal sealed class AccessService : IAccessService
         // Their open invitations go too — the same right issued them.
         await AccessInvitationRemover.RemoveCreatedByAsync(_context, grant.DeviceId, grant.UserId, cancellationToken);
 
+        // Their Bluetooth devices only when asked: a phone left on the list keeps clearing
+        // the "nobody known in the car" alert, which is wrong for a former partner and right
+        // for a grown-up child who moved out and still borrows the car. The caller needs no
+        // further right for it - CanShare implies CanModifySettings.
+        IReadOnlyList<Guid> bluetoothRemoved = removeBluetoothDevices
+            ? await BluetoothDeviceRemoval.StageAddedByAsync(_context, grant.DeviceId, grant.UserId, userId, cancellationToken)
+            : [];
+
         await _context.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "User {UserId} revoked access {AccessId} on device {DeviceId}; {LinksRevoked} share link(s) revoked with it",
+            "User {UserId} revoked access {AccessId} on device {DeviceId}; {LinksRevoked} share link(s) and {BluetoothRemoved} Bluetooth device(s) went with it",
             userId,
             accessId,
             lookup.Caller!.DeviceId,
-            linksRevoked);
+            linksRevoked,
+            bluetoothRemoved.Count);
+
+        await BluetoothDeviceRemoval.SendAsync(_bluetoothSender, grant.DeviceId, bluetoothRemoved, cancellationToken);
 
         return OperationResult<bool>.Success(true);
     }
@@ -292,8 +318,9 @@ internal sealed class AccessService : IAccessService
     /// <summary>Maps a grant entity onto its wire shape.</summary>
     /// <param name="grant">The stored grant.</param>
     /// <param name="deviceId">MQTT identity of the device it is on.</param>
+    /// <param name="bluetoothDevices">How many known Bluetooth devices the grantee added.</param>
     /// <returns>The DTO.</returns>
-    private static AccessDto ToDto(Access grant, string deviceId)
+    private static AccessDto ToDto(Access grant, string deviceId, int bluetoothDevices)
     {
         return new AccessDto(
             grant.Id,
@@ -305,7 +332,8 @@ internal sealed class AccessService : IAccessService
             grant.CanDelete,
             grant.CanShare,
             grant.CanModifySettings,
-            grant.IsOwner);
+            grant.IsOwner,
+            bluetoothDevices);
     }
 
     /// <summary>The caller as the grant policy sees them.</summary>

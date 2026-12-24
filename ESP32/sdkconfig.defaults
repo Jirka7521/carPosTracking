@@ -11,12 +11,12 @@
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 CONFIG_ESPTOOLPY_FLASHSIZE="4MB"
 
-# --- Larger single-app partition (~1.5 MB app vs. the stock 1 MB) ---
+# --- Our own partition table: one app over nearly the whole flash ---
 # NOTE: under PlatformIO the partition table is chosen by `board_build.partitions`
 # in platformio.ini, NOT by these symbols (the espidf builder overrides them).
 # They are kept here only so a raw `idf.py` build picks the same layout.
-CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
-CONFIG_PARTITION_TABLE_FILENAME="partitions_singleapp_large.csv"
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 
 # --- Optimise for size (-Os) instead of debug (-Og) ---
 CONFIG_COMPILER_OPTIMIZATION_SIZE=y
@@ -43,3 +43,52 @@ CONFIG_FATFS_MAX_LFN=255
 # on top of it. With the stock 3584 B the first fix reliably tripped
 # "***ERROR*** A stack overflow in task main has been detected."
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288
+
+# --- Bluetooth: Classic and BLE at once, client only (src/bluetooth/) ---
+# Phones and watches pair over Classic, tags only speak BLE. No GATT server and no
+# audio or serial profiles: this device only ever asks "is it you?".
+CONFIG_BT_ENABLED=y
+CONFIG_BT_BLUEDROID_ENABLED=y
+CONFIG_BTDM_CTRL_MODE_BTDM=y
+CONFIG_BT_CLASSIC_ENABLED=y
+CONFIG_BT_L2CAP_ENABLED=y
+CONFIG_BT_BLE_ENABLED=y
+CONFIG_BT_GATTC_ENABLE=y
+CONFIG_BT_GATTS_ENABLE=n
+CONFIG_BT_BLE_SMP_ENABLE=y
+# One stored key per known device; must not be below KnownDeviceStore::kMaxDevices,
+# or pairing the last one silently pushes out the first.
+CONFIG_BT_SMP_MAX_BONDS=15
+# Give up on an unreachable BLE device after this many seconds. Must stay below
+# kBleConnectTimeoutMs in PresenceSearch.cpp.
+CONFIG_BT_BLE_ESTAB_LINK_CONN_TOUT=5
+# WiFi and Bluetooth share one antenna.
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
+
+# --- PSRAM: room for Bluetooth beside WiFi and TLS ---
+# The WROVER module carries 8 MB (4 MB of them mapped) that this firmware never needed
+# before. With Bluetooth up the internal RAM alone is not enough for a TLS handshake.
+# IGNORE_NOTFOUND: a board without it still boots and tracks, only without searches.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_BT_ALLOCATION_FROM_SPIRAM_FIRST=y
+CONFIG_BT_BLE_DYNAMIC_ENV_MEMORY=y
+# TLS must not insist on PSRAM (CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC does, and a board without
+# it could then neither connect nor seal a fix). Plain malloc falls back either way, and
+# this limit sends the big TLS buffers to PSRAM.
+CONFIG_MBEDTLS_DEFAULT_MEM_ALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+# Next to PSRAM, WiFi raises its fixed buffers of 1.6 KB each, which stay in internal RAM.
+# Receiving goes back to the usual numbers, sending gets as few as a tracker needs.
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=10
+CONFIG_ESP_WIFI_RX_BA_WIN=6
+CONFIG_ESP_WIFI_STATIC_TX_BUFFER_NUM=8
+
+# --- Make room in instruction RAM ---
+# The Bluetooth controller and the PSRAM workarounds overflow it. The task-side FreeRTOS
+# and ring buffer functions can run from flash just as well; their interrupt variants
+# stay in instruction RAM. (WiFi's own speed-ups are off by default next to these two.)
+CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
+CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y

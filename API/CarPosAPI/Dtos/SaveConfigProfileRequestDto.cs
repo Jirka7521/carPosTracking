@@ -36,6 +36,9 @@ namespace CarPosAPI.Dtos;
 /// <param name="MovingIntervalSeconds">Seconds between position reports while moving.</param>
 /// <param name="MovingSleepBetween">Deep-sleep and power the modem down between reports while moving.</param>
 /// <param name="MovingFixTimeoutSeconds">How long to chase a GNSS lock before giving up on a cycle, while moving.</param>
+/// <param name="BluetoothEnabled">Whether the device looks for its known Bluetooth devices when it moves.</param>
+/// <param name="BluetoothIntervalSeconds">Seconds between two searches while the vehicle is in use.</param>
+/// <param name="BluetoothSearchSeconds">The longest one search may take, in seconds.</param>
 public sealed record SaveConfigProfileRequestDto(
     [Required]
     [StringLength(
@@ -98,4 +101,15 @@ public sealed record SaveConfigProfileRequestDto(
 
     [Required]
     [Range(DeviceConfigRules.MinFixTimeoutSeconds, DeviceConfigRules.MaxFixTimeoutSeconds)]
-    int MovingFixTimeoutSeconds);
+    int MovingFixTimeoutSeconds,
+
+    [Required]
+    bool BluetoothEnabled,
+
+    [Required]
+    [Range(DeviceConfigRules.MinBluetoothIntervalSeconds, DeviceConfigRules.MaxBluetoothIntervalSeconds)]
+    int BluetoothIntervalSeconds,
+
+    [Required]
+    [Range(DeviceConfigRules.MinBluetoothSearchSeconds, DeviceConfigRules.MaxBluetoothSearchSeconds)]
+    int BluetoothSearchSeconds);

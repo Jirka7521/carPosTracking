@@ -1,6 +1,6 @@
 # Record of Processing Activities (GDPR Art. 30)
 
-**carPosTracking** — a non-commercial personal test project. Version `2026-11-16.2`.
+**carPosTracking** — a non-commercial personal test project. Version `2026-12-24`.
 
 > Art. 30(5) exempts organisations under 250 people from keeping this record *unless* the
 > processing is "not occasional" or involves data on a large scale. Continuous vehicle
@@ -51,6 +51,20 @@
 | **Retention** | **Indefinite.** No automatic deletion. Erased on user request: per device (`DELETE /api/devices/{id}/positions`, which takes the connection history over the same range with it) or by account deletion. Retention is bounded by purpose rather than by a timer: reviewing history is the purpose, so it is kept while the account holder wants it, and the erasure controls are immediate and unconditional. Stated in the policy at `/privacy`. |
 | **Security measures** | End-to-end encryption device→backend (RSA-3072-OAEP-SHA256 + AES-256-GCM per message); device private keys encrypted at rest under a master key; coordinates never logged; per-request re-authorisation against the caller's access grant; invisible devices answer 404 not 403 |
 
+### B1. Known Bluetooth devices
+
+| | |
+|---|---|
+| **Purpose** | Tell whether somebody the account holder knows is in the vehicle when it moves, warn when nobody is, and show on each trip who was there |
+| **Data subjects** | Owners of the devices added (often family members without an account); the users who add them; for the minutes of a pairing, owners of Bluetooth devices near the vehicle |
+| **Controller split** | As activity B: for other people's devices the account holder is the controller and tells them |
+| **Categories of data** | The device's name (free text), kind and protection level; who added, renamed or removed it and when; the time, trigger and result of every search, including which device was found — **presence of a person in the vehicle at a time**. Not held: the Bluetooth address and pairing keys, which stay in the tracker. |
+| **Legal basis** | Art. 6(1)(b) contract — optional, and used only by a user who adds a device |
+| **Recipients** | Users granted permanent access to that device. Never shown through temporary share links; a link's creator can only make its positions depend on a device being present (activity C2). |
+| **Third-country transfers** | Cloudflare as TLS terminator (USA) — EU–US Data Privacy Framework |
+| **Retention** | Searches as the device history of activity B: no automatic deletion, erased with the positions over the same range. A removed device's name stays so that past trips remain readable, until the tracker is deleted. On account deletion the "added by" reference is nulled. |
+| **Security measures** | Pairing only from a session a user with the settings permission starts, confirmed by comparing a code where the device can show one; commands to the tracker are signed and cannot be replayed; the strangers' devices a pairing scan sees are kept in memory only, shown only to the person pairing, never stored or logged |
+
 ### B2. Trips and journeys
 
 | | |
@@ -81,11 +95,11 @@
 |---|---|
 | **Purpose** | Let a user show one tracker's position to somebody who has no account, for a window that user chooses, and withdraw it at any time |
 | **Data subjects** | Registered users (the creator); the persons whose movements the vehicle records; **recipients are not data subjects of this activity — see below** |
-| **Categories of data** | Device reference, a creator-chosen label, the validity window, what the link exposes (current position only, or the track; optionally speed and battery), revocation time, and three usage counters: times opened, last opened, consecutive wrong codes. The link secret and the access code are stored **only as SHA-256 digests**; they are shown once, at creation or reissue — see the safeguards row. |
+| **Categories of data** | Device reference, a creator-chosen label, the validity window, what the link exposes (current position only, or the track; optionally speed and battery), optional conditions (which known Bluetooth devices, one of which must be in the vehicle, and the corners of an area the creator drew), revocation time, and three usage counters: times opened, last opened, consecutive wrong codes. The link secret and the access code are stored **only as SHA-256 digests**; they are shown once, at creation or reissue — see the safeguards row. |
 | **Legal basis** | Art. 6(1)(b) contract — the user asked for the disclosure and controls its scope and duration |
 | **Recipients** | Whoever the creating user chooses to send the link and its code to. **This system does not learn, and does not record, who that is** — no IP address, no user agent, no identifier of any kind is stored for a share visitor. The counters above are the entire record that a link was used. |
 | **Retention** | The row survives revocation and expiry so that "this was shared, and withdrawn at this time" stays answerable. On account deletion the creator's links are **deleted outright** rather than anonymised: unlike a grant handed to another account, nobody would remain who could revoke one. |
-| **Safeguards** | Two independent secrets sent by separate channels: a 256-bit link verifier and a generated code, both compared in constant time. **Only digests of both are stored** (since 2026-11; from 2026-09-12 they were readable), so a copy of the database or a backup does not contain working links; the plain values are shown to the creator once, at creation or reissue, and a lost link is reissued. The digests are excluded from the Art. 15 export. A growing cooldown after wrong codes, and an IP rate limit outside it. Every read re-checks the window and the revocation flag, so withdrawal takes effect immediately. A "current position only" share discloses no route at all, and the API refuses any time range for it so the track cannot be reconstructed a fix at a time. The recipient never learns the device's identifier, only the creator's label. |
+| **Safeguards** | Two independent secrets sent by separate channels: a 256-bit link verifier and a generated code, both compared in constant time. **Only digests of both are stored** (since 2026-11; from 2026-09-12 they were readable), so a copy of the database or a backup does not contain working links; the plain values are shown to the creator once, at creation or reissue, and a lost link is reissued. The digests are excluded from the Art. 15 export. A growing cooldown after wrong codes, and an IP rate limit outside it. Every read re-checks the window and the revocation flag, so withdrawal takes effect immediately. A "current position only" share discloses no route at all, and the API refuses any time range for it so the track cannot be reconstructed a fix at a time. The recipient never learns the device's identifier, only the creator's label, and is never told that a link has conditions or what they are. On a "current position only" link the pin stays on the last position that met them, so its place can suggest where the vehicle left the area; the form says so. |
 
 ### D. Device configuration and tracking schedules
 

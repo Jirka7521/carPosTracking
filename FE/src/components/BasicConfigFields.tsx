@@ -32,6 +32,7 @@ import {
 } from '../utils/deviceConfig'
 import type { TimeUnit } from '../utils/timeUnits'
 import type { ConfigValuesFieldsProps } from './ConfigValuesFields'
+import { BluetoothSearchFields } from './BluetoothSearchFields'
 import { ConfigModeSwitch } from './ConfigModeSwitch'
 import { DurationField } from './DurationField'
 
@@ -118,7 +119,17 @@ export function BasicConfigFields({
         </div>
 
         {values.motionEnabled ? (
-          <p className="hint">{t('config.basic.wakeWaitHint')}</p>
+          <>
+            <p className="hint">{t('config.basic.wakeWaitHint')}</p>
+
+            <BluetoothSearchFields
+              values={values}
+              onChange={onChange}
+              seedKey={seedKey}
+              pendingNote={pendingNote}
+              idPrefix={idPrefix}
+            />
+          </>
         ) : null}
       </fieldset>
     </>

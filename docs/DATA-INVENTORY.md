@@ -1,6 +1,6 @@
 # Data inventory — every place personal data lives
 
-**carPosTracking**, version `2026-11-16.2`. Companion to the policy served at `/privacy` and
+**carPosTracking**, version `2026-12-24`. Companion to the policy served at `/privacy` and
 [RECORD-OF-PROCESSING.md](RECORD-OF-PROCESSING.md). This is the engineering-level list:
 every column, file and log line that holds personal data, and what happens to it when a user
 exercises their rights.
@@ -48,8 +48,10 @@ the retention section of the policy at `/privacy`. Erasable via
 | `occurred_at` | **P** | when it happened — the tracker went offline, restarted, woke, or started / stopped moving — i.e. when the vehicle was parked, driven or left alone | deleted with the device if solely owned |
 | `received_at` | **P** | when the server received it; later than `occurred_at` for an event the tracker kept on its SD card while out of range | as above |
 | `device_time` | **P** | the tracker's own clock at that moment, when it trusted one | as above |
-| `kind`, `reason`, `severity` | p | offline (sleep / sleep because parked / switched off / battery low / error / connection lost), restart (power on / power loss / crash), wake (timer / accelerometer / power switch) or motion step (checking / jolt / moving / no motion / stopped / motion wake on or off), and how serious | as above |
+| `kind`, `reason`, `severity` | p | offline (sleep / sleep because parked / switched off / battery low / error / connection lost), restart (power on / power loss / crash), wake (timer / accelerometer / power switch) or motion step (checking / jolt / moving / no motion / stopped / motion wake on or off), and how serious. Also `bluetooth`: a search found known devices or none, or a known device was added, renamed or removed | as above |
 | `battery_pct`, `sleep_seconds`, `detail` | · | device health; expected time away; an error code such as `gnss_init` | as above |
+| `actor_user_id` | **P** | who added, renamed or removed a known Bluetooth device | set to `NULL`; the line itself stays on a shared device |
+| `subject_name`, `previous_name` | **P** | that device's name at the time, free text and often a person's ("Eva's phone") | deleted with the device if solely owned |
 
 No location — but a detailed timetable of when the vehicle was in use: the motion steps say when
 it started moving and when it was parked, to the minute, so it is treated exactly like `positions`:
@@ -60,6 +62,29 @@ included in the data export. Reads are bounded at 1000 rows
 sealed messages and its MQTT Last Will. On the tracker, events said out of range wait on its SD
 card (`events.jsonl`) as **ciphertext only**, like queued fixes, until the broker acknowledges
 them.
+
+### `bluetooth_devices`, `bluetooth_searches`, `bluetooth_sightings` — who was in the car
+
+| Column | | Note | On account deletion |
+|---|---|---|---|
+| `bluetooth_devices.name` | **P** | free text, often a person's name; everyone with a permanent grant sees it | deleted with the device if solely owned |
+| `bluetooth_devices.added_by_user_id`, `removed_by_user_id` | **P** | who did it | set to `NULL`; the Bluetooth device stays known on a shared tracker |
+| `bluetooth_devices.category`, `protection` | p | phone / watch / tag …; how hard it is to copy | as `name` |
+| `bluetooth_devices.added_at`, `removed_at`, `erased_on_tracker_at`, `missing_since` | p | its life on the tracker | as `name` |
+| `bluetooth_searches.occurred_at`, `trigger`, `found_any` | **P** | when the tracker looked, why, and whether anybody known was there | deleted with the device if solely owned |
+| `bluetooth_sightings.*` | **P** | which device a search found: **presence of a person at a time** | as above |
+
+- **No address, no key.** A device's Bluetooth address and pairing keys exist only in the
+  tracker's own flash. The server knows it by a random id.
+- **Removing is a soft delete**, so past trips can still say who was there. The row goes with
+  the tracker.
+- **Erasure.** Searches and sightings hang on their `device_events` row and go with it, over
+  the same range by `DELETE /api/devices/{deviceId}/positions`. The list of known devices
+  survives a position erase: it is user input.
+- **Strangers' devices.** A pairing scan also sees devices nearby. That list lives in the
+  API's memory for the minutes the pairing takes, is shown only to the person pairing, and is
+  never stored or logged. The regular searches report known devices only.
+- **Logs.** Names are never logged.
 
 ### `trips` — derived trip start and end times
 
@@ -131,6 +156,8 @@ single row holding a position id, nobody's data.
 | `last_seen_at` | **P** | a presence and activity signal |
 | `last_online_at` | **P** | when the tracker last announced a broker connection — a presence signal |
 | `private_key_ciphertext` | · | **secret** — AES-256-GCM sealed; never selected into a DTO, never exported, never logged |
+| `command_private_key_ciphertext` | · | **secret** — signs Bluetooth commands to this tracker; sealed and guarded like `private_key_ciphertext` |
+| `command_public_key_pem`, `command_nonce`, `command_sequence` | · | its public half and the replay protection of those commands |
 | `public_key_pem`, `ack_public_key_pem` | · | public halves |
 | `config_*`, `reported_*`, `schedule_bundle_version` | p | how closely and when the vehicle is tracked |
 | `tracking_declaration_accepted_at` | p | when whoever registered the device confirmed they were entitled to track the vehicle and would tell its drivers; evidence only, nothing reads it |
@@ -152,6 +179,12 @@ On account deletion the user's own rows are deleted; `granted_by` on *surviving*
 shown to the recipient), `valid_from` / `valid_until` p, `scope` ·, `include_speed` ·,
 `include_battery` ·, `revoked_at` p, `created_at` p, and three usage counters —
 `successful_redeems` ·, `last_accessed_at` p, `failed_attempts` ·, `locked_until` ·.
+
+Two optional conditions: `require_bluetooth` · with the devices in
+`share_link_bluetooth_devices` (`share_link_id` p, `bluetooth_device_id` p — whose phone has to
+be in the car), and `zone` **P**, the corners of an area the creator drew, often around home or
+work. Neither is ever sent to the recipient, who is not told that they exist. The devices go with
+the link; the zone is a column of it.
 
 Three columns are **credentials, never personal data to export**: `selector`,
 `verifier_hash` and `passphrase_hash` (the link is `selector.verifier` in the URL; the
@@ -229,7 +262,8 @@ password, MQTT device credentials, the device's ack private key, the backend's p
 
 | Hop | What is visible |
 |---|---|
-| Tracker → broker | **ciphertext only**; the topic name (`devices/<id>`, and `devices/<id>/status` for the status messages — connection, wake, motion — and the Last Will) and the client IP are visible — so the broker can see *that* a tracker reported or sent a status, never what it said |
+| Tracker → broker | **ciphertext only**; the topic name (`devices/<id>`, and `devices/<id>/status` for the status messages — connection, wake, motion, Bluetooth searches — and the Last Will) and the client IP are visible — so the broker can see *that* a tracker reported or sent a status, never what it said |
+| API → tracker | `devices/<id>/cmd`: Bluetooth commands, **signed but not encrypted** — a random session and device id and what to do, never a name or an address |
 | Broker → API | same ciphertext; the API connects as the `dashboard` broker account |
 | API → browser | plaintext JSON over TLS — but Cloudflare terminates that TLS and therefore sees it |
 | Browser → Google | after consent only. On map load: IP, user-agent, referrer, and the viewport (hence the vehicle's area). In the signed-in dashboard also the text typed into the place search (Places API) and — with **standing** consent only — each visible device's exact last position, reverse-geocoded (Geocoding API) to the address on its card and page header. The address is kept in page memory only, never stored |
@@ -272,17 +306,20 @@ localStorage key is deleted on start-up — a signed-in user's map consent now l
 
 `GET /api/me/export` streams a JSON document with: the profile (including the map consent's
 `mapsConsentVersion` and `mapsConsentGrantedAtUtc`), every access grant held and
-granted, device nicknames, the temporary share links and open invitations this account
+granted, device nicknames, the temporary share links (with their conditions: `onlyWithBluetoothDeviceIds`
+and `onlyInsideZone`, null when unset) and open invitations this account
 created (`invitationsMade`, without any part of the link), metadata for every
-readable device, authored configuration profiles/rules/revisions, and **the complete position
+readable device, authored configuration profiles (each with its `scheduleRules`, whoever added
+them: a rule records no author) and revisions, and **the complete position
 history and device history (`statusEvents`: offline, restarts, wakes, motion steps) of every
 readable device** — uncapped. Each readable device also carries its `tripDetectionSettings`
-(null while it uses the defaults), its `journeys`, its `locationRules` (active and ended,
+(null while it uses the defaults), its `knownBluetoothDevices` (whether *you* added each, never
+who else did) and `bluetoothSearches`, its `journeys`, its `locationRules` (active and ended,
 with their point and radius), and its `trips`. Each trip is exported as stored: start and
 end time, name, and the journey it was placed in by hand. A trip's figures are not stored,
 so they are not in the file; they follow from the positions beside them.
 
-It must never contain `password_hash`, `private_key_ciphertext`, JWT signing material, the
+It must never contain `password_hash`, `private_key_ciphertext`, `command_private_key_ciphertext`, JWT signing material, the
 device-key master key, or any of a share link's three secret columns. `DataExportShapeTests` pins that shape down against the serialised
 output of every projection record, which is the test to keep passing when this shape
 changes.

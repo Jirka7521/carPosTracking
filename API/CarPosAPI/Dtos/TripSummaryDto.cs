@@ -39,6 +39,10 @@ namespace CarPosAPI.Dtos;
 /// True when the statistics could not be computed in this response (the per-request
 /// budget ran out, or the trip is being recomputed). Fetch the trip on its own to fill in.
 /// </param>
+/// <param name="Bluetooth">
+/// Which known Bluetooth devices were there. Null while pending, and for a trip made when
+/// the tracker knew none.
+/// </param>
 public sealed record TripSummaryDto(
     long Id,
     DateTime StartTime,
@@ -60,4 +64,5 @@ public sealed record TripSummaryDto(
     Guid? LocationRuleId,
     bool? LocationRuleAtEnd,
     string? Name,
-    bool StatsPending);
+    bool StatsPending,
+    TripBluetoothDto? Bluetooth);

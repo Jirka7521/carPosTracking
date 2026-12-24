@@ -275,6 +275,10 @@ internal sealed class AccountErasureService : IAccountErasureService
                 setters => setters.SetProperty(profile => profile.CreatedByUserId, (int?)null),
                 cancellationToken);
 
+        //    Bluetooth devices this account added to somebody else's tracker, and its lines
+        //    in that tracker's event log, are treated alike - by the SetNull foreign keys on
+        //    them, when the account row goes in step 4.
+
         (int devicesDeleted, long positionsDeleted, long deviceEventsDeleted) =
             await DeleteDevicesAsync(deviceRowIds, cancellationToken);
 
@@ -374,6 +378,12 @@ internal sealed class AccountErasureService : IAccountErasureService
         // the trail is, and gone with it.
         long deviceEventsDeleted = await _context.DeviceEvents
             .Where(deviceEvent => deviceRowIds.Contains(deviceEvent.DeviceId))
+            .ExecuteDeleteAsync(cancellationToken);
+
+        // The searches and sightings went with their events (cascade); the known Bluetooth
+        // devices themselves have a Restrict key onto the device.
+        await _context.BluetoothDevices
+            .Where(device => deviceRowIds.Contains(device.DeviceId))
             .ExecuteDeleteAsync(cancellationToken);
 
         await _context.DeviceConfigScheduleRules

@@ -97,6 +97,11 @@ reuse.
   stood still for a while. AC-coupled on all three axes, so it works however the
   sensor is mounted. On by default; switched off, the device behaves exactly as
   it did before. See [Motion wake](#motion-wake).
+- 📱 **Known Bluetooth devices**: remembers up to 15 phones, watches and tags, looks
+  for them when the car is touched and regularly while it drives, and reports every
+  search. A device counts only once it has proved it holds its pairing key. Added and
+  removed from the dashboard, by signed command only. See
+  [Known Bluetooth devices](#known-bluetooth-devices).
 - 🧾 **Boot log**: one line per boot on the SD card — reset reason, boot counter,
   free heap — and the recent history printed to serial at start-up, so an
   unexplained restart can be diagnosed after the fact. Because RTC memory
@@ -154,6 +159,28 @@ src/
 │   ├── MotionTracker.h/.cpp    ← Motion wake: STANDBY / CHECKING / MOVING, and which settings apply
 │   └── MotionChange.h          ← One reported transition: checking / moving / no motion / stopped …
 │
+├── bluetooth/
+│   ├── BluetoothManager.h/.cpp  ← ★ What main() sees: decides what the radio does next
+│   ├── SearchScheduler.h/.cpp   ← When to look: on a touch, then every interval
+│   ├── SearchTrigger.h          ← Why a search started: accelerometer / interval
+│   ├── PresenceSearch.h/.cpp    ← One look around: which known devices are here
+│   ├── PairingAgent.h/.cpp      ← One pairing session, from scan to stored key
+│   ├── PairingReport.h          ← Where that session stands, as sent to the dashboard
+│   ├── CandidateList.h/.cpp     ← What the person can choose from
+│   ├── PairingCandidate.h       ← One entry of that list
+│   ├── KnownDeviceStore.h/.cpp  ← The known devices, in NVS
+│   ├── KnownDevice.h            ← One of them
+│   ├── BondVault.h/.cpp         ← A copy of the pairing keys Bluedroid cannot erase
+│   ├── BleBond.h/.cpp           ← One stored BLE pairing; resolves changing addresses
+│   ├── CommandInbox.h/.cpp      ← Commands on their way from the MQTT task
+│   ├── CommandVerifier.h/.cpp   ← Signature, addressee, nonce, sequence number
+│   ├── BluetoothCommand.h       ← A command that has passed
+│   ├── BluetoothReporter.h/.cpp ← Search / pairing / removal → status messages
+│   ├── BluetoothWorker.h/.cpp   ← Runs one radio job at a time on its own task
+│   ├── BluetoothStack.h/.cpp    ← The radio (controller + Bluedroid), up only when needed
+│   ├── AdvertParser.h/.cpp      ← Name and kind out of a broadcast
+│   └── BluetoothEvent.h, BluetoothAddress.h, BluetoothTransport.h, BleAddressKind.h, DeviceCategory.h
+│
 ├── events/
 │   ├── WakeCause.h              ← What woke the device: timer / accelerometer / power switch
 │   ├── ActivityReporter.h/.cpp  ← When to record a wake or a motion step
@@ -168,6 +195,7 @@ src/
 │   ├── TelemetrySample.h        ← Aggregate: position + battery + accel
 │   ├── TelemetryPublisher.h/.cpp← Sample → JSON → encrypt (seal/publish)
 │   ├── AckWatcher.h/.cpp       ← Did the API actually store it? (per-envelope)
+│   ├── CommandGreeting.h        ← What "online" adds on a device that takes commands
 │   ├── OfflineReason.h          ← Why the device is leaving: sleep / parked / off / battery / error
 │   ├── StatusPublisher.h/.cpp   ← Seal every status message, publish "online", seal the Last Will
 │   └── PresenceReporter.h/.cpp  ← When to say "online" (per connection) and "goodbye"
@@ -182,6 +210,7 @@ src/
 │   ├── DeviceSettings.h/.cpp   ← The settings in force: version + standby set + shared knobs + motion block
 │   ├── ModeSettings.h/.cpp     ← The three per-mode reporting knobs of ONE mode, validated & clamped
 │   ├── MotionSettings.h/.cpp   ← The motion block: wake threshold, timings, the moving set
+│   ├── BluetoothSettings.h/.cpp ← The bluetooth block inside it: on/off, interval, search time
 │   ├── SettingsCodec.h/.cpp    ← DeviceSettings ⇄ the config JSON (one format)
 │   ├── SettingsStore.h/.cpp    ← Cache them, in the clear, on the SD card
 │   ├── SettingsApplier.h/.cpp  ← Push the storage settings into the two queues, never losing data
@@ -285,6 +314,12 @@ test:
 | `ModeSettings` | One mode's three reporting values (interval, sleep, fix timeout), with their bounds. Used twice: standby and moving. |
 | `MotionSettings` | The motion block: on/off, wake threshold (mg → sensor steps), speed, the two windows, and the moving set. |
 | `MotionTracker` | The motion-wake state machine (STANDBY / CHECKING / MOVING): which set is in force, whether a fix is published, what survives a deep sleep; reports every transition. |
+| `BluetoothManager` | Obey verified commands, start the most important radio job (pairing, clean-up, search) and pass its result to flash and to the server. |
+| `SearchScheduler` | Decide when a search is due, also across the sleeps of a trip. |
+| `PresenceSearch` | One search: which known devices are here and can prove it. |
+| `PairingAgent` | One pairing session: scan, choice, code, stored key. |
+| `CommandVerifier` | Accept a command only if the server signed it, for this device and this connection, and it is new. |
+| `BluetoothStack` | Bring the radio up and down; turn Bluedroid's callbacks into one queue of events. |
 | `SettingsCodec` | The one definition of the config JSON, for both the wire and the card. |
 | `SettingsStore` | Cache the settings on the card; fall back to defaults when unreadable. |
 | `RemoteSettings` | Subscribe to the config topic; validate, apply and persist what arrives. |
@@ -544,6 +579,18 @@ Everything tunable lives in [`src/config/Config.h`](src/config/Config.h):
 | `kMotionActivityPollMs` | `1000` | How often an **awake** standby device reads the accelerometer's activity latch |
 | `kMotionWakeLowPowerSensor` | `true` | Drop the ADXL345 to its 25 Hz low-power rate (~40 µA instead of ~140 µA) while the ESP32 sleeps |
 | `kMotionWakePin` | `32` | ext1 wake pin — **`kAdxlInt1Pin`**; a `static_assert` keeps it off the power switch's pin |
+| **`kBluetoothEnabled`** | `true` | **Enable/disable known Bluetooth devices** (see [Known Bluetooth devices](#known-bluetooth-devices)). Needs MQTT, status reports and a command key |
+| `kCommandTopic` | `devices/GNSSXX/cmd` | Topic the signed commands arrive on — the broker ACL must grant the device **read** on it |
+| `kCommandPublicKeyPem` | — | The server's **public** key for this device's commands. Filled in by the dashboard; without it Bluetooth switches itself off |
+| `kBluetoothName` | `Car tracker` | The name a phone shows for this device after pairing |
+| `kDefaultBluetoothSearchEnabled` | `true` | **Default** for `motion.bluetooth.enabled` |
+| `kDefaultBluetoothIntervalSeconds` | `600` | **Default** for `motion.bluetooth.interval_s` — from the start of one search to the next |
+| `kMinBluetoothIntervalSeconds` / `kMaxBluetoothIntervalSeconds` | `60` / `86400` | Clamps on it |
+| `kDefaultBluetoothSearchSeconds` | `60` | **Default** for `motion.bluetooth.search_s` — how long one search looks before it reports "nobody" |
+| `kMinBluetoothSearchSeconds` / `kMaxBluetoothSearchSeconds` | `10` / `300` | Clamps on it |
+| `kBluetoothPairingTimeoutMs` | `300000` | How long a pairing waits for the next step; the API uses the same 5 minutes |
+| `kBluetoothPairingLingerMs` | `120000` | How long the device stays awake after a pairing, for a second attempt or the next device |
+| `kBluetoothPollMs` | `1000` | How often an awake device looks for a command while waiting out an interval |
 
 > All settings are `constexpr`, so when `kGnssDebug` is `false` the debug code
 > is removed by the compiler — zero runtime cost in production. Likewise, when
@@ -778,7 +825,7 @@ no fix at all, link up      ──► FixForwarder.flushBacklog() drains the car
   backlog — is published as a JSON **array of envelopes** (`[env]` or
   `[env1,env2,…]`), so the subscriber always parses one shape. A long backlog is
   drained in several back-to-back bursts of up to `kSdMaxBurstFixes` so the
-  array and MQTT buffer stay within this board's (PSRAM-less) RAM.
+  array and MQTT buffer stay within the internal RAM.
 - **The burst size is a memory budget, not a throughput knob.** One envelope is
   ~1 KB — over half of it the base64 RSA-3072-wrapped AES key, which every
   envelope carries separately — and a burst of *N* is held **three times over**
@@ -974,6 +1021,12 @@ and the broker says it for the device when it cannot. Everything goes to
 | `motion` + `moving` | a fix faster than `speed_kmph` — the trip started (not repeated for every fast fix) | `ActivityReporter` |
 | `motion` + `no_motion` / `stopped` | back to STANDBY: a check found no movement / a trip stood still for `stop_wait_s` | `ActivityReporter` |
 | `motion` + `motion_off` | a config switched motion wake off | `ActivityReporter` |
+| `bluetooth` + `found` (+ `bt_found`) / `not_found` | a search for [known Bluetooth devices](#known-bluetooth-devices) is over; `detail` says what started it: `accelerometer` or `interval` | [`BluetoothReporter`](src/bluetooth/BluetoothReporter.h) |
+| `bt_pairing`, `bt_removed` | a pairing session moved on; a device has been forgotten. Live only, never kept on the card | `BluetoothReporter` |
+
+On a device that takes Bluetooth commands `online` also carries `cmd_nonce` and
+`bt_known`. That one is repeated once a minute until the broker confirms it: without the
+nonce the server cannot send this connection any command.
 
 A parked car with motion wake on therefore logs, per accelerometer wake: `wake` →
 `motion checking` → `motion no_motion` → `offline sleep_no_motion`. A timer wake
@@ -1039,6 +1092,9 @@ redeploy the broker **first**:
 user GNSS01
 topic write devices/GNSS01/status
 ```
+
+Known Bluetooth devices also need `topic read devices/GNSS01/cmd`; without it every command
+is accepted by the broker and silently dropped.
 
 Set `kStatusReportsEnabled = false` to send none of this and arm no will — the
 device then behaves exactly as before.
@@ -1119,6 +1175,11 @@ moving copy.
       "interval_s": 30,
       "sleep_between": false,
       "fix_timeout_s": 180
+    },
+    "bluetooth": {
+      "enabled": true,
+      "interval_s": 600,
+      "search_s": 60
     }
   }
 }
@@ -1132,6 +1193,9 @@ moving copy.
 | `motion.wake_wait_s` | number | After a wake, how long to look for a moving fix before going back to standby. | `[kMinMotionWakeWaitSeconds, kMaxMotionWakeWaitSeconds]` (30–3600) |
 | `motion.stop_wait_s` | number | How long after the last moving fix the device stays in the moving set. | `[kMinMotionStopWaitSeconds, kMaxMotionStopWaitSeconds]` (60–7200) |
 | `motion.moving.*` | the three | `interval_s`, `sleep_between`, `fix_timeout_s`: same keys, same meaning and **the same bounds** as the top level. Any other key in here (an older publisher's moving queue or retry values) is ignored. | as above |
+| `motion.bluetooth.enabled` | boolean | Search for [known Bluetooth devices](#known-bluetooth-devices). Does nothing while motion wake is off or no device is known. | — |
+| `motion.bluetooth.interval_s` | number | From the start of one search to the start of the next, whether or not anybody was found. | `[kMinBluetoothIntervalSeconds, kMaxBluetoothIntervalSeconds]` (60–86400) |
+| `motion.bluetooth.search_s` | number | How long one search looks before it reports "nobody". | `[kMinBluetoothSearchSeconds, kMaxBluetoothSearchSeconds]` (10–300) |
 
 **It merges like everything else.** A partial `motion`, or a partial
 `motion.moving`, changes only the keys it carries. So an older publisher that has
@@ -1871,6 +1935,112 @@ too low for where it is parked: raise `threshold_mg` (see the levers above).
 
 ---
 
+## Known Bluetooth devices
+
+Who is in the car? The device remembers up to 15 phones, watches and tags and looks for
+them ([`src/bluetooth/`](src/bluetooth/)):
+
+- **at once** when the accelerometer starts a check for movement;
+- **every `interval_s`** (10 minutes) while the car is still being checked or moves,
+  whether or not the last search found anybody. A trip that begins without the
+  accelerometer — after a power-on, say — starts with its first fast fix;
+- **not at all** while parked, and not while no device is known.
+
+Every search ends up in the event history: found, and which, or nobody. Out of range it
+waits on the SD card like the rest. If the *radio* fails nothing is reported, because
+"nobody is here" would be a lie. Needs [motion wake](#motion-wake).
+
+### How a device proves who it is
+
+An address is easy to copy, so it is only used to find a device, never to believe it:
+
+| Kind | How it is found | What counts as proof | Shown as |
+|---|---|---|---|
+| Phone, watch, headphones (Classic) | called by its address; it need not be visible | the link is encrypted with the key from the pairing | `secure` with a compared code, `weak` without (headphones have no screen) |
+| BLE device that pairs | its broadcasts, also from a changing address | the same, over BLE | `secure` / `weak` |
+| BLE tag that cannot pair | its broadcasts from its **fixed** address | nothing — anybody could copy it | `copyable` |
+
+A device that answers under a known address but wants to agree on a **new** key is treated
+as an impostor for the rest of that search. That also means: **if you delete "Car tracker"
+in the phone's Bluetooth settings, the phone is no longer recognised.** Remove it on the
+dashboard and pair it again.
+
+A tag whose address *changes* and that will not pair cannot be recognised at all. Samsung
+SmartTag and Apple AirTag are built that way on purpose, so that nobody can track them;
+pairing one is expected to end in "not supported".
+
+### Pairing
+
+Started in the device's *Known Bluetooth devices* section on the dashboard, never here.
+The device scans for up to 5 minutes, alternating between Classic and BLE; the dashboard
+shows what is nearby. **A phone or watch must be visible: open its Bluetooth settings and leave that
+screen on.** Once chosen, the same six digits appear on the phone and on the dashboard,
+which acts as this device's screen. Comparing them is what keeps somebody in the next car
+from slipping in between.
+
+A sleeping device learns about the session when it next connects, and stays awake for 2
+minutes after a pairing. A running search is called off for it and repeated afterwards.
+
+### Commands are signed
+
+Whoever can add a device can silence the red alert, so the broker must not be able to.
+Every message on `kCommandTopic` carries an ECDSA P-256 signature that
+[`CommandVerifier`](src/bluetooth/CommandVerifier.h) checks against
+`kCommandPublicKeyPem`, along with the device id, a random nonce that is new for every
+connection, and a rising sequence number. The format is in the
+[API README](../API/CarPosAPI/README.md#known-bluetooth-devices).
+
+The broker ACL must grant the read, or the commands are silently dropped:
+
+```
+user GNSS01
+topic read devices/GNSS01/cmd
+```
+
+### Where the keys are
+
+In this chip's flash (NVS), and nowhere else: not on the SD card, which can be taken out,
+and not on the server. They are **not encrypted** there — somebody who takes the device
+apart can read them, as they can the WiFi password. If the tracker is stolen, delete "Car
+tracker" in the Bluetooth settings of every phone and watch: the key is then worthless.
+
+There are two copies, because Bluedroid deletes a key as soon as a device claims not to
+know it, and anybody can make that claim with a copied address.
+[`BondVault`](src/bluetooth/BondVault.h) puts it back before every search.
+
+### What it costs
+
+- **Memory.** Controller and Bluedroid need over 100 kB, so the firmware now uses the
+  WROVER module's PSRAM. Below 60 kB of free internal RAM the radio is not started and the
+  log says so; everything else runs on.
+- **The antenna is shared** with WiFi. During a search MQTT is slower; it does not stop.
+- **Battery.** The radio is off outside searches and pairings, and the device stays awake
+  for a search it has started (`search_s` at most, a little longer with many devices).
+- **Two private Bluedroid functions** are used because ESP-IDF 5.3 has no public
+  equivalent (see [`BluetoothStack.cpp`](src/bluetooth/BluetoothStack.cpp)). One more
+  reason to leave the platform version pinned.
+
+### How to verify on hardware
+
+1. **Boot**: `Bluetooth: ready; 0 known device(s).` and no brown-out. The dashboard no
+   longer says that the firmware lacks Bluetooth.
+2. **Pair an Android phone** with its Bluetooth settings open. `BluetoothStack: radio up
+   (… bytes of internal RAM free)`, the phone appears in the list, both screens show the
+   same code, and the log ends with `pairing session over: paired.` Repeat it with the
+   wrong answer: it must fail.
+3. **Pair the watch** the same way.
+4. **Try the tag** and note what the dashboard says.
+5. **Lock the phone, close its Bluetooth settings** and tap the car. Within a minute:
+   `search over: 1 of 2 known device(s) here.` This is the test that matters most.
+6. **Switch the phone's Bluetooth off** and tap again: it is no longer found, and with
+   nobody found the dashboard shows the red alert.
+7. **Drive** with `interval_s` at 60 and look for one search a minute, for fixes that keep
+   arriving meanwhile, and for the devices on the finished trip.
+8. **Remove a device** on the dashboard: `device … forgotten.`; it is not found again.
+9. **Restart** the tracker: the known devices are still there and still found.
+
+---
+
 ## Debug output
 
 With `kGnssDebug = true`, every read prints to the serial console, e.g.:
@@ -2467,12 +2637,13 @@ pio device monitor      # watch the serial output (115200 baud)
 ### Flash usage / size
 
 The full firmware (WiFi + lwIP + the mbedTLS/TLS stack for `wss://`) is large.
-Out of the box ESP-IDF only gave the app a **1 MB** partition, so the build
-reported **~99% flash used**. The project tunes these four settings to fix this:
+Out of the box ESP-IDF only gives the app a **1 MB** partition, which WiFi and TLS alone
+fill, and the Bluetooth stack needs more than the stock "large" layout's 1.5 MB. The
+project tunes these settings to fix this:
 
 | Setting | Where | Default | Now | Why |
 |---------|-------|---------|-----|-----|
-| Partition table | [`platformio.ini`](platformio.ini) `board_build.partitions` | `partitions_singleapp.csv` (1 MB app) | **`partitions_singleapp_large.csv`** (1.5 MB app) | Biggest win — gives the app 50% more room. |
+| Partition table | [`platformio.ini`](platformio.ini) `board_build.partitions` | `partitions_singleapp.csv` (1 MB app) | **[`partitions.csv`](partitions.csv)** (3.9 MB app, 88 kB NVS) | Biggest win. One app slot over the whole flash: there are no over-the-air updates. NVS is larger than stock because it holds the Bluetooth pairing keys twice. |
 | `CONFIG_ESPTOOLPY_FLASHSIZE` | [`sdkconfig.defaults`](sdkconfig.defaults) | `2MB` | **`4MB`** | The board actually ships with 4 MB flash — the stock config wasted half of it. |
 | `CONFIG_COMPILER_OPTIMIZATION_*` | [`sdkconfig.defaults`](sdkconfig.defaults) | `DEBUG` (`-Og`) | **`SIZE`** (`-Os`) | Smaller code (~10–15%). |
 | `CONFIG_NEWLIB_NANO_FORMAT` | [`sdkconfig.defaults`](sdkconfig.defaults) | off | **on** | Links the compact "nano" `printf`/`scanf`. |
@@ -2547,15 +2718,38 @@ change the temp-file naming to replace the extension instead of appending
 > The sdkconfig options are kept in [`sdkconfig.defaults`](sdkconfig.defaults) so
 > they survive a `menuconfig` run or a framework upgrade.
 
-Together these take the build from **~99% of 1 MB** down to **~68% of 1.5 MB**
-(≈1,023 KB firmware, including the FAT/SD store-and-forward stack and the
-remote-settings/deep-sleep paths). After pulling these changes
-do a clean rebuild so the new flash size and partition layout take effect:
+With Bluetooth the firmware takes about **1.7 MB** (1 707 kB of 4 063 kB, 42 %; it was 1 073 kB without). After pulling a change of the
+partition table do a clean rebuild, and **erase the flash once** so that nothing of the
+old layout is left where NVS now is:
 
 ```bash
 pio run -t fullclean
-pio run
+pio run -t erase       # once, when coming from partitions_singleapp_large.csv
+pio run -t upload
 ```
+
+Erasing loses nothing that matters: settings and queued fixes are on the SD card. It does
+forget the known Bluetooth devices, which then have to be paired again; the dashboard marks
+them as such on the next connection.
+
+### PSRAM and instruction RAM
+
+Bluetooth, WiFi and a TLS handshake together do not fit into the ESP32's internal RAM, so
+[`sdkconfig.defaults`](sdkconfig.defaults) switches the WROVER module's PSRAM on
+(`CONFIG_SPIRAM`). `CONFIG_SPIRAM_IGNORE_NOTFOUND` keeps a board without it booting; it
+then tracks as usual but may refuse to start the Bluetooth radio. GPIO16 and 17 belong to
+the PSRAM and must stay unused.
+
+Two options guard the internal RAM that is left. `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096`
+sends large buffers such as those of TLS to PSRAM, but lets them fall back to internal RAM;
+`CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC` would not, and a board without PSRAM could then not
+even connect. The WiFi buffer counts undo the higher defaults that come with PSRAM.
+
+Instruction RAM is the tighter limit: the Bluetooth controller alone takes about 31 KB of
+its 128 KB. `CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH` and
+`CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH` make room by running the functions that no
+interrupt needs from flash. If a linker ever says `region 'iram0_0_seg' overflowed`, that
+is this.
 
 > ℹ️ **Nano `printf` caveat:** the nano formatter has reduced support for some
 > conversions (e.g. `%ll`, full floating-point width/precision). The firmware's

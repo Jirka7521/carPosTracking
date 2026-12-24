@@ -3,6 +3,7 @@ using CarPosAPI.Data;
 using CarPosAPI.Data.Entities;
 using CarPosAPI.Dtos;
 using CarPosAPI.Options;
+using CarPosAPI.Services.Bluetooth;
 using CarPosAPI.Services.Common;
 using CarPosAPI.Services.Security;
 using Microsoft.EntityFrameworkCore;
@@ -51,7 +52,10 @@ internal sealed class DeviceProvisioningService : IDeviceProvisioningService
         DeviceConfigRules.DefaultMotionStopWaitSeconds,
         DeviceConfigRules.DefaultMovingIntervalSeconds,
         DeviceConfigRules.DefaultMovingSleepBetween,
-        DeviceConfigRules.DefaultMovingFixTimeoutSeconds);
+        DeviceConfigRules.DefaultMovingFixTimeoutSeconds,
+        DeviceConfigRules.DefaultBluetoothEnabled,
+        DeviceConfigRules.DefaultBluetoothIntervalSeconds,
+        DeviceConfigRules.DefaultBluetoothSearchSeconds);
 
     private readonly IMasterKeyProtector _protector;
     private readonly ConfigSnippetBuilder _snippetBuilder;
@@ -108,12 +112,20 @@ internal sealed class DeviceProvisioningService : IDeviceProvisioningService
         // moved onto another device's row and still decrypt.
         byte[] protectedPrivateKey = _protector.Protect(privateKeyPem, request.DeviceId);
 
+        // The Bluetooth command key comes with every new device, so its firmware file is
+        // complete from the first download.
+        (string commandPublicKeyPem, string commandPrivateKeyPem) = BluetoothCommandKey.Generate();
+
         Device device = new Device
         {
             DeviceId = request.DeviceId,
             DisplayName = request.DisplayName,
             PublicKeyPem = publicKeyPem,
             PrivateKeyCiphertext = protectedPrivateKey,
+            CommandPublicKeyPem = commandPublicKeyPem,
+            CommandPrivateKeyCiphertext = _protector.Protect(
+                commandPrivateKeyPem,
+                BluetoothCommandKey.AssociatedData(request.DeviceId)),
             IsActive = true,
             // DeviceService.CreateAsync refuses the request unless the caller
             // declared they may lawfully track this vehicle, so by here the
@@ -160,6 +172,7 @@ internal sealed class DeviceProvisioningService : IDeviceProvisioningService
             publicKeyPem,
             fingerprint,
             null,
+            commandPublicKeyPem,
             s_factoryDefaults,
             DateTime.UtcNow);
 
@@ -200,6 +213,7 @@ internal sealed class DeviceProvisioningService : IDeviceProvisioningService
                 candidate.DisplayName,
                 candidate.PublicKeyPem,
                 candidate.AckPublicKeyPem,
+                candidate.CommandPublicKeyPem,
                 context.DeviceConfigVersions
                     .Where(revision => revision.DeviceId == candidate.Id
                         && revision.Version == candidate.ConfigVersion)
@@ -218,7 +232,10 @@ internal sealed class DeviceProvisioningService : IDeviceProvisioningService
                         revision.MotionStopWaitSeconds,
                         revision.MovingIntervalSeconds,
                         revision.MovingSleepBetween,
-                        revision.MovingFixTimeoutSeconds))
+                        revision.MovingFixTimeoutSeconds,
+                        revision.BluetoothEnabled,
+                        revision.BluetoothIntervalSeconds,
+                        revision.BluetoothSearchSeconds))
                     .FirstOrDefault()))
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -247,6 +264,7 @@ internal sealed class DeviceProvisioningService : IDeviceProvisioningService
             description.PublicKeyPem,
             fingerprint,
             ackFingerprint,
+            description.CommandPublicKeyPem,
             description.Settings ?? s_factoryDefaults,
             DateTime.UtcNow);
 

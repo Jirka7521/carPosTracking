@@ -50,6 +50,9 @@ namespace CarPosAPI.Dtos;
 /// <param name="MovingIntervalSeconds">Seconds between position reports while moving.</param>
 /// <param name="MovingSleepBetween">Deep-sleep and power the modem down between reports while moving.</param>
 /// <param name="MovingFixTimeoutSeconds">How long to chase a GNSS lock before giving up on a cycle, while moving.</param>
+/// <param name="BluetoothEnabled">Whether the device looks for its known Bluetooth devices when it moves.</param>
+/// <param name="BluetoothIntervalSeconds">Seconds between two searches while the vehicle is in use.</param>
+/// <param name="BluetoothSearchSeconds">The longest one search may take, in seconds.</param>
 /// <param name="AcknowledgeOverride">
 /// The caller understands that on a device with an <em>enabled schedule</em> this save
 /// is temporary: it holds only until the next scheduled switch, which then reasserts
@@ -125,5 +128,16 @@ public sealed record UpdateDeviceConfigRequestDto(
     [Required]
     [Range(DeviceConfigRules.MinFixTimeoutSeconds, DeviceConfigRules.MaxFixTimeoutSeconds)]
     int MovingFixTimeoutSeconds,
+
+    [Required]
+    bool BluetoothEnabled,
+
+    [Required]
+    [Range(DeviceConfigRules.MinBluetoothIntervalSeconds, DeviceConfigRules.MaxBluetoothIntervalSeconds)]
+    int BluetoothIntervalSeconds,
+
+    [Required]
+    [Range(DeviceConfigRules.MinBluetoothSearchSeconds, DeviceConfigRules.MaxBluetoothSearchSeconds)]
+    int BluetoothSearchSeconds,
 
     bool AcknowledgeOverride = false);

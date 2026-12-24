@@ -37,6 +37,10 @@
 //      {"device":"GNSS01","type":"motion","reason":"no_motion",
 //       "time_utc":"2026-10-09T12:06:00Z"}
 //
+//  "online" also carries "cmd_nonce" and "bt_known" on a device that takes commands
+//  (CommandGreeting). The Bluetooth messages are worded in BluetoothReporter and only
+//  sealed here.
+//
 //  Every member but device/type is optional and simply left out when unknown.
 //  time_utc in particular is only sent while DeviceClock trusts itself - a
 //  confidently wrong timestamp is worse than none. The API keeps its own receive
@@ -54,6 +58,7 @@
 #include "crypto/PayloadCrypto.h"
 #include "events/WakeCause.h"
 #include "motion/MotionChange.h"
+#include "mqtt/CommandGreeting.h"
 #include "mqtt/MqttClient.h"
 #include "mqtt/OfflineReason.h"
 #include "util/DeviceClock.h"
@@ -82,7 +87,8 @@ class StatusPublisher {
   // reset cause (BootJournal::resetCauseName()), or nullptr to leave it out -
   // it is only worth sending once per boot. Blocks until the broker confirms
   // or the timeout passes; returns true only on a confirmed delivery.
-  bool publishOnline(const char* resetReason);
+  //   greeting : what a device that takes commands adds, or nullptr
+  bool publishOnline(const char* resetReason, const CommandGreeting* greeting);
 
   // The three below seal one event into `envelopeOut` - a BARE envelope, not
   // wrapped in an array, because EventLog may send it in a burst with others.
@@ -101,6 +107,15 @@ class StatusPublisher {
   // A step of the motion-wake state machine.
   bool sealMotion(MotionChange change, std::string& envelopeOut);
 
+  // For BluetoothReporter, whose messages have members of their own: it words the
+  // plaintext, sealing and publishing stay here.
+
+  // Seal `plaintext` into one bare envelope.
+  bool sealBare(const std::string& plaintext, std::string& envelopeOut);
+
+  // Seal and publish with confirmation; `what` names the message in the log.
+  bool sealAndPublish(const char* what, const std::string& plaintext);
+
  private:
   // The wire words - must match DeviceEventClassifier in the API.
   static const char* reasonName(OfflineReason reason);
@@ -109,18 +124,14 @@ class StatusPublisher {
 
   // Build the plaintext JSON. Any optional argument at its "absent" value
   // (nullptr / 0 / -1, and withTime false) is left out of the document.
+  // `greeting` belongs to "online" alone.
   std::string buildJson(const char* type, const char* reason, bool withTime,
                         uint32_t sleepS, int batteryPct,
-                        const char* resetReason, const char* detail) const;
-
-  // Seal `plaintext` into one bare envelope.
-  bool sealBare(const std::string& plaintext, std::string& envelopeOut);
+                        const char* resetReason, const char* detail,
+                        const CommandGreeting* greeting = nullptr) const;
 
   // Seal `plaintext` and wrap the envelope as a one-element JSON array.
   bool seal(const std::string& plaintext, std::string& messageOut);
-
-  // Seal and publish with confirmation; `what` names the message in the log.
-  bool sealAndPublish(const char* what, const std::string& plaintext);
 
   MqttClient&    mqtt_;
   PayloadCrypto& crypto_;

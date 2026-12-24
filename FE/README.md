@@ -124,7 +124,7 @@ The choice is remembered in `localStorage` under `carpos.language`, the same `ca
 | [`src/i18n/format.ts`](src/i18n/format.ts) | the one place `Intl` is configured — dates and numbers |
 | `src/i18n/locales/<lang>/*.json` | the catalogues, one file per namespace |
 
-Eleven namespaces, following the route areas so a screen's strings sit together: `common` (buttons, units, weekdays, relative times, permissions), `auth`, `home`, `device` (the shell and the map / positions / charts tabs), `trips` (the Trips tab and its journeys), `settings` (device settings, config panels, firmware table), `schedule`, `profile`, `share` (temporary share links), `errors`, and `legal` (the privacy policy and the legal notice).
+Twelve namespaces, following the route areas so a screen's strings sit together: `common` (buttons, units, weekdays, relative times, permissions), `auth`, `home`, `device` (the shell and the map / positions / charts tabs), `trips` (the Trips tab and its journeys), `settings` (device settings, config panels, firmware table), `bluetooth` (known Bluetooth devices, pairing, who was in the car), `schedule`, `profile`, `share` (temporary share links), `errors`, and `legal` (the privacy policy and the legal notice).
 
 **Catalogues are bundled, not fetched.** There is no `i18next-http-backend` on purpose: anything fetched at runtime would have to have `BASE_PATH` prepended or it 404s behind the `/carPosFE` prefix while working perfectly at the root — see [Referring to an asset](#referring-to-an-asset), which is the same trap. Two small languages cost a few kB gzipped, and i18next is ready synchronously, so there is no loading gate and no flash of untranslated text.
 
@@ -243,7 +243,10 @@ FE/
 │   │   ├── DeviceMap.tsx          Google Maps component: the track as a line, one pin on the latest position
 │   │   ├── MapsConsentPrompt.tsx  "Load the map once / always" — the consent gate DeviceMap and the picker share
 │   │   ├── LocationPickerMap.tsx  Click a point, drag/resize a circle; draws the trip starts and ends a rule would catch
-│   │   ├── PlaceSearchBox.tsx     "Find a place" above that map — Google Places Autocomplete, 1.2 s after typing or on Enter
+│   │   ├── ShareConditionsFields.tsx  Share link form: only with a Bluetooth device, only inside an area
+│   │   ├── ShareZoneField.tsx     The area's half: map consent, where to open the map, undo / clear
+│   │   ├── ShareZonePickerMap.tsx  Click to add a corner, drag to move it — one polygon
+│   │   ├── PlaceSearchBox.tsx     "Find a place" above those maps — Google Places Autocomplete, 1.2 s after typing or on Enter
 │   │   ├── TelemetryChart.tsx     Recharts line chart — one Y axis per unit; optional dashed marker lines
 │   │   ├── SeriesPicker.tsx       The chart's series checkboxes, which double as its legend (Charts tab, trip page)
 │   │   ├── ProvisioningPanel.tsx  Complete Config.h for a device: secrets typed in here, ack key generated here
@@ -254,6 +257,16 @@ FE/
 │   │   ├── DurationField.tsx      Number input plus a seconds/minutes/hours combobox — stores canonical units
 │   │   ├── BasicConfigFields.tsx  Normal-mode settings form: motion switch, report interval(s), wake wait
 │   │   ├── ExpertOnly.tsx         Route guard — Expert mode renders the tab, Normal redirects to ../map
+│   │   ├── BluetoothSection.tsx   Settings › Known Bluetooth devices — see "Known Bluetooth devices" below
+│   │   ├── BluetoothDeviceRow.tsx One known device: name, protection, who added it, rename / remove
+│   │   ├── BluetoothPairingDialog.tsx  Pairing step by step: search, pick, compare the code, name it
+│   │   ├── BluetoothCandidateList.tsx  What the tracker sees around it while pairing
+│   │   ├── BluetoothNameFields.tsx  Name + kind, shared by the pairing dialog and the rename form
+│   │   ├── BluetoothProtectionPill.tsx  Secure / weaker / can be copied — how hard the device is to forge
+│   │   ├── BluetoothSearchFields.tsx  Settings form: search on movement, interval, search duration
+│   │   ├── BluetoothAlertNotice.tsx  The red "no known device in the car" alert (device page and card)
+│   │   ├── AccessRemoveDialog.tsx Removing someone's access: keep or remove the Bluetooth devices they added
+│   │   ├── TripPresence.tsx       A trip's known devices as bars: who was there, from when to when
 │   │   ├── ScheduleModeSwitch.tsx One set of settings, or a schedule — radio cards, saved by the panel
 │   │   ├── RefreshToolbar.tsx     Auto-refresh toggle, countdown pill and the manual Refresh button
 │   │   ├── DeviceCard.tsx         One card in the device grid on the Home page
@@ -305,6 +318,7 @@ FE/
 │       ├── dates.ts               Date/time formatting helpers
 │       ├── devices.ts             Device label fallback (customName → displayName → deviceId)
 │       ├── deviceEvents.ts        Online / offline / overdue resolution + the event label tables
+│       ├── bluetooth.ts           Bluetooth label tables, signal strength, presence bar geometry
 │       ├── overdue.ts             When the map's latest-position pin turns red
 │       ├── telemetry.ts           Plottable series table + PositionDto → chart rows
 │       ├── googleMapsLoader.ts    Loads the Maps JS API once, for every map on the page; Places / Geocoding libraries on first use
@@ -379,7 +393,7 @@ are unchanged.
 | Trip detection (minimum stop, stop radius, shortest trip) | Hidden | Shown — read-only without `canModifySettings` |
 | Schedule rule priority | Hidden (existing value kept, new rules get 100) | Shown |
 
-A value hidden in Normal mode is never reset: the form still carries all fifteen and
+A value hidden in Normal mode is never reset: the form still carries every value and
 saves them as they are. Device information, access management, temporary share links
 and the danger zone look the same in both modes.
 
@@ -423,6 +437,14 @@ about it are load-bearing rather than stylistic:
   upper bound while returning one row would let a visitor walk the window
   backwards a fix at a time and rebuild the whole track.
 
+Besides the period, the form offers two optional conditions
+([`components/ShareConditionsFields.tsx`](src/components/ShareConditionsFields.tsx)):
+only with one of the chosen Bluetooth devices in the car, and only inside an area drawn
+on the map ([`components/ShareZonePickerMap.tsx`](src/components/ShareZonePickerMap.tsx)).
+The creator sees them in the list of links; the visitor's page never mentions them. That is
+why its empty state and its red pin use neutral wording: "nothing recorded" or "the tracker
+has not reported" would be untrue whenever a condition is what hides the position.
+
 A link's settings can be changed after it is sent — the same form serves create
 and edit, so a disclosure control cannot drift between two copies of it. Editing
 **keeps the link and code**, which is why the edit form leads with a warning
@@ -456,9 +478,10 @@ token in the path rather than the fragment.
 
 ### The map asks before it loads
 
-[`components/DeviceMap.tsx`](src/components/DeviceMap.tsx) and the place-rule
-picker [`components/LocationPickerMap.tsx`](src/components/LocationPickerMap.tsx)
-do not contact `maps.googleapis.com` until the viewer agrees. Both show the same
+[`components/DeviceMap.tsx`](src/components/DeviceMap.tsx), the place-rule
+picker [`components/LocationPickerMap.tsx`](src/components/LocationPickerMap.tsx) and the
+share-area picker [`components/ShareZonePickerMap.tsx`](src/components/ShareZonePickerMap.tsx)
+do not contact `maps.googleapis.com` until the viewer agrees. All show the same
 [`MapsConsentPrompt`](src/components/MapsConsentPrompt.tsx). Loading the Maps API tells Google
 the viewer's IP, browser and — through the viewport — roughly where the tracked
 vehicle is, so the tab shows a placeholder with "load once" and "always load"
@@ -753,6 +776,41 @@ The activate button stays disabled until step 2 has happened. If the key were st
 Device ids match `^[A-Za-z0-9_-]{1,64}$`. The frontend checks that as a hint; the server enforces it as a security control, because the id is interpolated into MQTT topics and must not be able to smuggle in a separator or a wildcard.
 
 Registering a device does not share it with anyone. Sharing happens afterwards from the device's Settings tab (`components/AccessInvitationPanel.tsx`): choose permissions, create a single-use invitation link, and send it yourself. The other person accepts it at `/invite/:token`, and nothing is shared until they do. The link is shown only once, because the server keeps only a digest of it.
+
+### Known Bluetooth devices
+
+A tracker can remember up to 15 Bluetooth devices (a phone, a watch, a tag) and look
+for them when the car starts to move and then at an interval. What they are for is one
+question: is somebody we know in the car? The protocol, the pairing cryptography and
+the alert rules are described in the API's README; the dashboard only draws the result.
+
+- **Settings › Known Bluetooth devices**
+  ([`BluetoothSection`](src/components/BluetoothSection.tsx)) lists them with the
+  shared name, who added each one and when it was last seen. It is shown to everyone
+  with a permanent grant; adding, renaming and removing need `canModifySettings`.
+  Temporary share links never receive any of it.
+- **Pairing** ([`BluetoothPairingDialog`](src/components/BluetoothPairingDialog.tsx))
+  polls the session every 1.5 s. Closing the dialog leaves the session running and the
+  section offers to return to it; **Cancel pairing** ends it on the tracker. The
+  six-digit code must be compared by a person — the dialog never confirms it itself.
+- **Protection** is always shown next to the name: *secure* (code compared), *weaker*
+  (paired without a code, e.g. headphones) or *can be copied* (a tag recognised only by
+  its address). All three clear the alert.
+- **The red alert** ([`BluetoothAlertNotice`](src/components/BluetoothAlertNotice.tsx))
+  is `DeviceDto.bluetoothAlert` and nothing else: the API decides, so the card, the
+  device page and later a notification can never disagree.
+- **Trips** show a red *No known device* badge or the names in the list, and
+  [`TripPresence`](src/components/TripPresence.tsx) draws a bar per device on the trip
+  page. A bar covers the time between searches that found it, so its ends are as exact
+  as the search interval.
+- **Events** log every search, found or not, and every device added, renamed or removed
+  with the person who did it. The CSV has four more columns for these; user-typed names
+  are guarded against spreadsheet formula injection.
+- **The search settings** ([`BluetoothSearchFields`](src/components/BluetoothSearchFields.tsx))
+  only show with motion wake on: the accelerometer is what starts a search.
+- **Removing someone's access** asks what to do with the devices they added
+  ([`AccessRemoveDialog`](src/components/AccessRemoveDialog.tsx)): remove them
+  too (preselected, so a former user's phone stops silencing the alert) or keep them.
 
 ---
 

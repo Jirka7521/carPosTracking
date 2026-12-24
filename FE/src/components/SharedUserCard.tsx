@@ -24,6 +24,8 @@ export type SharedUserData = {
   canModifySettings: boolean
   // The device's owner: their row is shown read-only (the API refuses changes).
   isOwner:           boolean
+  // Known Bluetooth devices they added; removing them asks about those.
+  bluetoothDeviceCount: number
 }
 
 type SharedUserCardProps = {
