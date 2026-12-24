@@ -979,7 +979,10 @@ password hash or a device private key — the two entities that carry secrets,
 `User` and `Device`, are projected into `*ExportRow` records that have no field
 to leak, and `DataExportShapeTests` pins that down. Each device also carries its
 complete `statusEvents[]` (offline, restarts, wakes, motion steps — in the order
-they happened), streamed the same way.
+they happened), streamed the same way. Each configuration profile the caller authored
+carries its `scheduleRules[]`. Sort before projecting into an `*ExportRow`: EF cannot
+translate an `OrderBy` on the finished record, and the export then fails for everybody.
+`DataExportServiceTests` runs every query of the export to catch that.
 
 **`DELETE /api/me` really deletes.** It is the one place in this codebase that
 breaks the "records are never physically removed" rule the rest of it follows,

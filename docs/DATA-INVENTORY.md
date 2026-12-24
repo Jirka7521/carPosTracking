@@ -302,7 +302,8 @@ localStorage key is deleted on start-up — a signed-in user's map consent now l
 `mapsConsentVersion` and `mapsConsentGrantedAtUtc`), every access grant held and
 granted, device nicknames, the temporary share links and open invitations this account
 created (`invitationsMade`, without any part of the link), metadata for every
-readable device, authored configuration profiles/rules/revisions, and **the complete position
+readable device, authored configuration profiles (each with its `scheduleRules`, whoever added
+them: a rule records no author) and revisions, and **the complete position
 history and device history (`statusEvents`: offline, restarts, wakes, motion steps) of every
 readable device** — uncapped. Each readable device also carries its `tripDetectionSettings`
 (null while it uses the defaults), its `knownBluetoothDevices` (whether *you* added each, never
