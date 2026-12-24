@@ -243,7 +243,10 @@ FE/
 │   │   ├── DeviceMap.tsx          Google Maps component: the track as a line, one pin on the latest position
 │   │   ├── MapsConsentPrompt.tsx  "Load the map once / always" — the consent gate DeviceMap and the picker share
 │   │   ├── LocationPickerMap.tsx  Click a point, drag/resize a circle; draws the trip starts and ends a rule would catch
-│   │   ├── PlaceSearchBox.tsx     "Find a place" above that map — Google Places Autocomplete, 1.2 s after typing or on Enter
+│   │   ├── ShareConditionsFields.tsx  Share link form: only with a Bluetooth device, only inside an area
+│   │   ├── ShareZoneField.tsx     The area's half: map consent, where to open the map, undo / clear
+│   │   ├── ShareZonePickerMap.tsx  Click to add a corner, drag to move it — one polygon
+│   │   ├── PlaceSearchBox.tsx     "Find a place" above those maps — Google Places Autocomplete, 1.2 s after typing or on Enter
 │   │   ├── TelemetryChart.tsx     Recharts line chart — one Y axis per unit; optional dashed marker lines
 │   │   ├── SeriesPicker.tsx       The chart's series checkboxes, which double as its legend (Charts tab, trip page)
 │   │   ├── ProvisioningPanel.tsx  Complete Config.h for a device: secrets typed in here, ack key generated here
@@ -434,6 +437,14 @@ about it are load-bearing rather than stylistic:
   upper bound while returning one row would let a visitor walk the window
   backwards a fix at a time and rebuild the whole track.
 
+Besides the period, the form offers two optional conditions
+([`components/ShareConditionsFields.tsx`](src/components/ShareConditionsFields.tsx)):
+only with one of the chosen Bluetooth devices in the car, and only inside an area drawn
+on the map ([`components/ShareZonePickerMap.tsx`](src/components/ShareZonePickerMap.tsx)).
+The creator sees them in the list of links; the visitor's page never mentions them. That is
+why its empty state and its red pin use neutral wording: "nothing recorded" or "the tracker
+has not reported" would be untrue whenever a condition is what hides the position.
+
 A link's settings can be changed after it is sent — the same form serves create
 and edit, so a disclosure control cannot drift between two copies of it. Editing
 **keeps the link and code**, which is why the edit form leads with a warning
@@ -467,9 +478,10 @@ token in the path rather than the fragment.
 
 ### The map asks before it loads
 
-[`components/DeviceMap.tsx`](src/components/DeviceMap.tsx) and the place-rule
-picker [`components/LocationPickerMap.tsx`](src/components/LocationPickerMap.tsx)
-do not contact `maps.googleapis.com` until the viewer agrees. Both show the same
+[`components/DeviceMap.tsx`](src/components/DeviceMap.tsx), the place-rule
+picker [`components/LocationPickerMap.tsx`](src/components/LocationPickerMap.tsx) and the
+share-area picker [`components/ShareZonePickerMap.tsx`](src/components/ShareZonePickerMap.tsx)
+do not contact `maps.googleapis.com` until the viewer agrees. All show the same
 [`MapsConsentPrompt`](src/components/MapsConsentPrompt.tsx). Loading the Maps API tells Google
 the viewer's IP, browser and — through the viewport — roughly where the tracked
 vehicle is, so the tab shows a placeholder with "load once" and "always load"

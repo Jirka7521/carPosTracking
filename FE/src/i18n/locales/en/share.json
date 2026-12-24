@@ -16,7 +16,7 @@
   },
   "form": {
     "createFailed": "Could not create the share link.",
-    "editNotice": "The link and its code do not change, so whoever already has them keeps access. Changing the period also changes which positions they can see — moving the start earlier reveals older history to them.",
+    "editNotice": "The link and its code do not change, so whoever already has them keeps access. Changing the period or the conditions also changes which positions they can see — moving the start earlier or dropping a condition reveals older history to them.",
     "editTitle": "Edit share link",
     "extras": "Also include",
     "extrasHint": "Both are off unless you turn them on. Neither says anything about where the vehicle is.",
@@ -35,6 +35,26 @@
     "submitting": "Creating…",
     "to": "Shared until",
     "updateFailed": "Could not save the changes."
+  },
+  "conditions": {
+    "bluetooth": "Only with one of these Bluetooth devices in the car",
+    "bluetoothChoose": "Choose at least one device.",
+    "bluetoothHint": "One of them is enough. The tracker looks for them when the car moves off and then repeatedly while it drives, never while it is parked. A find counts for at most twice the search interval.",
+    "bluetoothNone": "This tracker knows no Bluetooth devices yet. Add them in Known Bluetooth devices.",
+    "hint": "Optional. The link works for the whole period either way, but shows only positions that meet everything ticked here. When they stop being met, a link to the current position keeps showing the last place where they were. The recipient is not told about the conditions.",
+    "removedDevice": "{{name}} (removed)",
+    "title": "Only share when",
+    "zone": "Only inside an area on the map"
+  },
+  "zone": {
+    "clear": "Clear all",
+    "corner": "Corner of the area — drag to move it",
+    "corners_one": "{{count}} corner of at most {{max}}",
+    "corners_other": "{{count}} corners of at most {{max}}",
+    "hint": "Click around the area on the map, corner by corner. Drag a corner to move it. The outline must not cross itself.",
+    "mapLabel": "Map for drawing the area",
+    "needsMore": "{{value}} of at least {{min}} corners placed",
+    "undo": "Remove the last corner"
   },
   "created": {
     "channelAdvice": "Send the code a different way from the link — say it on the phone, or in another app. Two secrets in one message is one secret.",
@@ -67,6 +87,9 @@
     "failedAttempts_one": "{{count}} wrong code since the last success",
     "failedAttempts_other": "{{count}} wrong codes since the last success",
     "neverOpened": "Never opened",
+    "onlyInZone_one": "Only inside an area with {{count}} corner",
+    "onlyInZone_other": "Only inside an area with {{count}} corners",
+    "onlyWith": "Only with: {{names}}",
     "openedOnce": "Opened once, {{when}}",
     "openedTimes": "Opened {{count}} times, last {{when}}",
     "reissue": "New link and code",
@@ -89,10 +112,10 @@
     "window": "Shared from {{from}} until {{to}}",
     "latestOnly": "Showing the current position only.",
     "fullTrack": "Showing the recorded track for this period.",
-    "noPositions": "No positions recorded for this period yet.",
+    "noPositions": "There is no position to show right now.",
     "legendLatest": "Latest position",
     "legendCurrent": "Latest position — up to date",
-    "legendOverdue": "Latest position, overdue: the tracker has not reported for longer than expected",
+    "legendOverdue": "Latest position, no longer up to date",
     "loadFailed": "Could not load the shared positions.",
     "leave": "Close this share",
     "mapsConsentRevoke": "Stop loading maps automatically",

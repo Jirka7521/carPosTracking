@@ -734,6 +734,20 @@ export type ShareLinkStatus =
   | 'revoked'
   | 'coolingDown'
 
+// One corner of the area a link is limited to.
+export interface ShareZonePointDto {
+  latitude: number
+  longitude: number
+}
+
+// A Bluetooth device a link accepts. Named here because one removed from the
+// tracker since is no longer in BluetoothOverviewDto.
+export interface ShareLinkBluetoothDeviceDto {
+  id: string
+  name: string
+  isRemoved: boolean
+}
+
 // GET /api/shares?deviceId= — one share link as its creator sees it.
 export interface ShareLinkDto {
   id: string
@@ -758,6 +772,10 @@ export interface ShareLinkDto {
   // about the visitor is stored.
   failedAttempts: number
   lockedUntil: string | null
+  // The two optional conditions, null when off. They pick which positions the
+  // link shows and have no bearing on `status`.
+  bluetoothDevices: ShareLinkBluetoothDeviceDto[] | null
+  zone: ShareZonePointDto[] | null
 }
 
 // POST /api/shares.
@@ -769,6 +787,9 @@ export interface ShareLinkCreateRequestDto {
   scope: ShareScope
   includeSpeed: boolean
   includeBattery: boolean
+  // Null for no condition; an empty list is refused.
+  bluetoothDeviceIds: string[] | null
+  zone: ShareZonePointDto[] | null
 }
 
 // The 201 body, and the only time the two secrets exist outside the creator's
@@ -791,7 +812,8 @@ export interface ShareRedeemRequestDto {
 }
 
 // What a visitor is told about the share they opened — and the boundary of what
-// they are ever told. No device id, no owner, no account.
+// they are ever told. No device id, no owner, no account, and no word about the
+// link's conditions: an empty view looks the same whatever emptied it.
 export interface ShareSessionDto {
   label: string
   validFrom: string
@@ -835,6 +857,8 @@ export interface ShareLinkUpdateRequestDto {
   scope: ShareScope
   includeSpeed: boolean
   includeBattery: boolean
+  bluetoothDeviceIds: string[] | null
+  zone: ShareZonePointDto[] | null
 }
 
 // ---------------------------------------------------------------------------

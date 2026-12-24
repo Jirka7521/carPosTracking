@@ -5,6 +5,7 @@ using CarPosAPI.Dtos;
 using CarPosAPI.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using NpgsqlTypes;
 
 namespace CarPosAPI.Services.Privacy;
 
@@ -314,7 +315,10 @@ internal sealed class DataExportService : IDataExportService
                 link.CreatedAt,
                 link.RevokedAt,
                 link.SuccessfulRedeems,
-                link.LastAccessedAt))
+                link.LastAccessedAt,
+                link.RequireBluetooth,
+                link.BluetoothDevices.Select(choice => choice.BluetoothDeviceId).ToList(),
+                link.Zone))
             .ToListAsync(cancellationToken);
 
         writer.WriteStartArray("shareLinksCreated");
@@ -351,10 +355,56 @@ internal sealed class DataExportService : IDataExportService
                 writer.WriteNull("lastOpenedAtUtc");
             }
 
+            WriteShareConditions(writer, link);
+
             writer.WriteEndObject();
         }
 
         writer.WriteEndArray();
+    }
+
+    /// <summary>
+    /// Writes a link's two optional conditions: null where it has none. The zone is a place
+    /// this person drew on a map, so it is exported corner by corner.
+    /// </summary>
+    /// <param name="writer">The open JSON writer, inside the link's object.</param>
+    /// <param name="link">The link.</param>
+    private static void WriteShareConditions(Utf8JsonWriter writer, ShareLinkExportRow link)
+    {
+        if (link.RequireBluetooth)
+        {
+            writer.WriteStartArray("onlyWithBluetoothDeviceIds");
+
+            foreach (Guid bluetoothDeviceId in link.BluetoothDeviceIds)
+            {
+                writer.WriteStringValue(bluetoothDeviceId);
+            }
+
+            writer.WriteEndArray();
+        }
+        else
+        {
+            writer.WriteNull("onlyWithBluetoothDeviceIds");
+        }
+
+        if (link.Zone.HasValue)
+        {
+            writer.WriteStartArray("onlyInsideZone");
+
+            foreach (NpgsqlPoint corner in link.Zone.Value)
+            {
+                writer.WriteStartObject();
+                writer.WriteNumber("latitude", corner.Y);
+                writer.WriteNumber("longitude", corner.X);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        }
+        else
+        {
+            writer.WriteNull("onlyInsideZone");
+        }
     }
 
     /// <summary>

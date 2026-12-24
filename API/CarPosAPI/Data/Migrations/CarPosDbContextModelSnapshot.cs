@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 
 #nullable disable
 
@@ -1381,6 +1382,12 @@ namespace CarPosAPI.Data.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("passphrase_hash");
 
+                    b.Property<bool>("RequireBluetooth")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("require_bluetooth");
+
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
@@ -1417,6 +1424,10 @@ namespace CarPosAPI.Data.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("verifier_hash");
 
+                    b.Property<NpgsqlPolygon?>("Zone")
+                        .HasColumnType("polygon")
+                        .HasColumnName("zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DeviceId")
@@ -1427,6 +1438,24 @@ namespace CarPosAPI.Data.Migrations
                         .HasDatabaseName("ux_share_links_selector");
 
                     b.ToTable("share_links", (string)null);
+                });
+
+            modelBuilder.Entity("CarPosAPI.Data.Entities.ShareLinkBluetoothDevice", b =>
+                {
+                    b.Property<Guid>("ShareLinkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("share_link_id");
+
+                    b.Property<Guid>("BluetoothDeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bluetooth_device_id");
+
+                    b.HasKey("ShareLinkId", "BluetoothDeviceId");
+
+                    b.HasIndex("BluetoothDeviceId")
+                        .HasDatabaseName("ix_share_link_bluetooth_devices_bluetooth_device_id");
+
+                    b.ToTable("share_link_bluetooth_devices", (string)null);
                 });
 
             modelBuilder.Entity("CarPosAPI.Data.Entities.Trip", b =>
@@ -1917,6 +1946,25 @@ namespace CarPosAPI.Data.Migrations
                     b.Navigation("Device");
                 });
 
+            modelBuilder.Entity("CarPosAPI.Data.Entities.ShareLinkBluetoothDevice", b =>
+                {
+                    b.HasOne("CarPosAPI.Data.Entities.BluetoothDevice", "BluetoothDevice")
+                        .WithMany()
+                        .HasForeignKey("BluetoothDeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CarPosAPI.Data.Entities.ShareLink", "ShareLink")
+                        .WithMany("BluetoothDevices")
+                        .HasForeignKey("ShareLinkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BluetoothDevice");
+
+                    b.Navigation("ShareLink");
+                });
+
             modelBuilder.Entity("CarPosAPI.Data.Entities.Trip", b =>
                 {
                     b.HasOne("CarPosAPI.Data.Entities.Device", null)
@@ -1943,6 +1991,11 @@ namespace CarPosAPI.Data.Migrations
             modelBuilder.Entity("CarPosAPI.Data.Entities.BluetoothSearch", b =>
                 {
                     b.Navigation("Sightings");
+                });
+
+            modelBuilder.Entity("CarPosAPI.Data.Entities.ShareLink", b =>
+                {
+                    b.Navigation("BluetoothDevices");
                 });
 #pragma warning restore 612, 618
         }

@@ -322,6 +322,7 @@ builder.Services.AddScoped<IDeviceEventQueryService, DeviceEventQueryService>();
 builder.Services.AddScoped<IBluetoothDeviceService, BluetoothDeviceService>();
 builder.Services.AddScoped<IBluetoothPairingService, BluetoothPairingService>();
 builder.Services.AddScoped<IBluetoothPresenceReader, BluetoothPresenceReader>();
+builder.Services.AddScoped<IBluetoothFreshnessReader, BluetoothFreshnessReader>();
 builder.Services.AddScoped<IAccessService, AccessService>();
 // The only way a grant comes into being: an invitation its recipient accepts.
 builder.Services.AddScoped<IAccessInvitationService, AccessInvitationService>();

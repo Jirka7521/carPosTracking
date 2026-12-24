@@ -27,6 +27,9 @@ import { BASE_PATH } from '../services/runtimeConfig'
 import { formatDateTime } from '../i18n/format'
 import { datetimeLocalToIso, formatDateTimeLocal, formatRelativeTime, parseApiTimestamp } from '../utils/dates'
 import { describeError } from '../utils/errors'
+import { NO_SHARE_CONDITIONS, areShareConditionsComplete } from '../utils/shareConditions'
+import type { ShareConditions } from '../utils/shareConditions'
+import { ShareConditionsFields } from './ShareConditionsFields'
 
 type ShareLinkManagerProps = {
   deviceId: string
@@ -88,6 +91,7 @@ export function ShareLinkManager({ deviceId, canShare }: ShareLinkManagerProps) 
   const [scope, setScope] = useState<ShareScope>('latestOnly')
   const [includeSpeed, setIncludeSpeed] = useState<boolean>(false)
   const [includeBattery, setIncludeBattery] = useState<boolean>(false)
+  const [conditions, setConditions] = useState<ShareConditions>(NO_SHARE_CONDITIONS)
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
 
   // The one-time reveal. Held in component state and nowhere else — not in
@@ -171,6 +175,7 @@ export function ShareLinkManager({ deviceId, canShare }: ShareLinkManagerProps) 
           scope,
           includeSpeed,
           includeBattery,
+          ...conditions,
         })
       } else {
         setCreated({
@@ -182,6 +187,7 @@ export function ShareLinkManager({ deviceId, canShare }: ShareLinkManagerProps) 
             scope,
             includeSpeed,
             includeBattery,
+            ...conditions,
           }),
           isReissue: false,
         })
@@ -205,6 +211,7 @@ export function ShareLinkManager({ deviceId, canShare }: ShareLinkManagerProps) 
     setScope('latestOnly')
     setIncludeSpeed(false)
     setIncludeBattery(false)
+    setConditions(NO_SHARE_CONDITIONS)
     setEditing(null)
     setCreated(null)
     setIsFormOpen(true)
@@ -226,6 +233,10 @@ export function ShareLinkManager({ deviceId, canShare }: ShareLinkManagerProps) 
     setScope(link.scope)
     setIncludeSpeed(link.includeSpeed)
     setIncludeBattery(link.includeBattery)
+    setConditions({
+      bluetoothDeviceIds: link.bluetoothDevices?.map((device) => device.id) ?? null,
+      zone: link.zone ?? null,
+    })
     setEditing(link)
     // The one-time secrets belong to whichever link was just created; leaving them
     // on screen next to a different link's form invites pasting the wrong pair.
@@ -299,7 +310,9 @@ export function ShareLinkManager({ deviceId, canShare }: ShareLinkManagerProps) 
     <div className="share-manager">
       <p className="hint">{t('share:manage.intro')}</p>
 
-      {error !== null && (
+      {/* With the form open it is shown beside the submit button instead: the form
+          can be taller than the screen, and a refusal up here would go unseen. */}
+      {error !== null && !isFormOpen && (
         <div className="banner banner--error" role="alert">{error}</div>
       )}
 
@@ -506,8 +519,26 @@ export function ShareLinkManager({ deviceId, canShare }: ShareLinkManagerProps) 
           <p className="hint">{t('share:form.extrasHint')}</p>
         </fieldset>
 
+        {/* Keyed by link: switching straight to another one must not leave this
+            one's map view and loaded state behind. */}
+        <ShareConditionsFields
+          key={editing?.id ?? 'new'}
+          deviceId={deviceId}
+          conditions={conditions}
+          linkDevices={editing?.bluetoothDevices ?? []}
+          onChange={setConditions}
+        />
+
+        {error !== null && (
+          <div className="banner banner--error" role="alert">{error}</div>
+        )}
+
         <div className="share-form-actions">
-          <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={isSubmitting || !areShareConditionsComplete(conditions)}
+          >
             {isEditing
               ? (isSubmitting ? t('common:actions.saving') : t('common:actions.saveChanges'))
               : (isSubmitting ? t('share:form.submitting') : t('share:form.submit'))}
@@ -545,6 +576,20 @@ export function ShareLinkManager({ deviceId, canShare }: ShareLinkManagerProps) 
             to: to === null ? link.validUntil : formatDateTime(to),
           })}
         </p>
+
+        {/* Truthy rather than !== null: an API older than this page sends neither. */}
+        {link.bluetoothDevices && (
+          <p className="share-row-window">
+            {t('share:row.onlyWith', {
+              names: link.bluetoothDevices
+                .map(({ name, isRemoved }) => (isRemoved ? t('share:conditions.removedDevice', { name }) : name))
+                .join(', '),
+            })}
+          </p>
+        )}
+        {link.zone && (
+          <p className="share-row-window">{t('share:row.onlyInZone', { count: link.zone.length })}</p>
+        )}
 
         <p className="share-row-usage">
           {link.successfulRedeems === 0

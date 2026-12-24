@@ -204,7 +204,7 @@ holds, and which privacy-policy version is in force. None of it is secret:
 |---|---|---|
 | `Privacy:ControllerName` | `Jiri Majer` | The controller, as published in the privacy policy and the Art. 30 record. |
 | `Privacy:ControllerContactEmail` | `SET-CONTROLLER-CONTACT-EMAIL` | Where data-subject requests go. **The API refuses to start outside Development while this is still the placeholder** — a published policy naming no reachable contact is worse than no policy, because it looks like an answer. |
-| `Privacy:PolicyVersion` | `2026-12-22` | Versions the terms of use **and** the privacy policy together — one acceptance covers both. Stamped on every account that accepts it at registration, and required to match on register. Bump it whenever either changes materially; the text lives in `FE/src/i18n/locales/{en,cs}/legal.json`. |
+| `Privacy:PolicyVersion` | `2026-12-24` | Versions the terms of use **and** the privacy policy together — one acceptance covers both. Stamped on every account that accepts it at registration, and required to match on register. Bump it whenever either changes materially; the text lives in `FE/src/i18n/locales/{en,cs}/legal.json`. |
 
 The `Sharing` section caps temporary share links. Neither key is secret:
 
@@ -433,7 +433,7 @@ PostgreSQL 18 + PostGIS 3.6 from [`../../Container/Postgres/`](../../Container/P
 and `BE` (runtime; SELECT/INSERT/UPDATE/DELETE only, granted automatically on
 future tables).
 
-Schema (from `InitialCreate` up to the latest, `AddBluetoothDevices`; the
+Schema (from `InitialCreate` up to the latest, `AddShareLinkConditions`; the
 full list is in [`Data/Migrations/`](Data/Migrations/)):
 
 - **devices** — `id` (uuid PK), `device_id` (unique MQTT identity, e.g.
@@ -540,6 +540,9 @@ full list is in [`Data/Migrations/`](Data/Migrations/)):
 - **bluetooth_searches** / **bluetooth_sightings** — every search a tracker made (time,
   trigger, whether anything answered) and which known devices answered it. A search
   belongs to its `device_events` row and is deleted with it.
+- **share_link_bluetooth_devices** + `share_links.require_bluetooth` / `share_links.zone`
+  (migration `AddShareLinkConditions`) — the optional conditions of a share link, with the
+  SQL function `share_zone_covers`; see [Conditions](#conditions-on-a-share-link).
 - **device_trip_settings** — a device's trip detection thresholds (minimum
   stop, stop radius, minimum trip distance), CHECK-bounded from
   [`Dtos/TripRules.cs`](Dtos/TripRules.cs). Server-side only — never sent to the
@@ -689,8 +692,8 @@ came in over HTTPS ([`Middleware/SecurityHeadersMiddleware.cs`](Middleware/Secur
 | `POST /api/access/invitations/accept` | body `{ token }`: become a grantee; the link is spent. Re-checks the inviter's **current** access (**400** `invitationNoLongerValid`), refuses one's own invitation, **409** `accessExists` |
 | `POST /api/access/invitations/decline` | body `{ token }`: spend the link without sharing anything (204) |
 | `GET /api/shares?deviceId=` | temporary share links on a device, live and dead; needs `CanShare`. **Never returns a link's secrets** |
-| `POST /api/shares` | mint a share link (201). **The only response that ever carries the link and its code** — neither is recoverable afterwards |
-| `PUT /api/shares/{shareId}` | change a link's window, label, scope and telemetry flags. **The link and code are untouched**, so whoever holds them keeps access. 409 on a revoked link |
+| `POST /api/shares` | mint a share link (201). Optional conditions: `bluetoothDeviceIds` and `zone` (`[{ latitude, longitude }]`), null when off — see [Conditions](#conditions-on-a-share-link). **The only response that ever carries the link and its code** — neither is recoverable afterwards |
+| `PUT /api/shares/{shareId}` | change a link's window, label, scope, telemetry flags and conditions (a full replacement: a condition left out is removed). **The link and code are untouched**, so whoever holds them keeps access. 409 on a revoked link |
 | `POST /api/shares/{shareId}/reissue` | mint a **new** link and code for an existing share, keeping its window, scope, label and redeem history. The previous pair stops working at once. 409 on a revoked link |
 | `DELETE /api/shares/{shareId}` | revoke a share link (204). Takes effect on the visitor's next request |
 | `POST /api/shares/redeem` | **unauthenticated**: open a link with its code. Token in the **body**, never the URL. Sets the `carpos_share` cookie |
@@ -788,6 +791,39 @@ rate-limit policy caps how fast one address can work through **many**.
 A `latestOnly` share **ignores any requested time range**. Honouring an upper bound
 while returning one row would let a visitor walk the window backwards a fix at a
 time and reconstruct the whole track — the thing that scope exists to withhold.
+
+#### Conditions on a share link
+
+The window is mandatory. On top of it a link may carry two conditions, and a fix is
+shown only when every one that is set holds:
+
+- **Bluetooth** (`require_bluetooth` + `share_link_bluetooth_devices`): the newest search
+  at or before the fix found at least one of the chosen devices, and is no older than
+  twice the longest search interval among the tracker's settings in use
+  (`BluetoothFreshnessReader`; 20 minutes by default). The tracker does not search while
+  parked, so a parked car stops qualifying after that time. Searches without the tracker's
+  own clock never count.
+- **Zone** (`share_links.zone`): the fix lies inside one simple polygon of 3–50 corners,
+  border included. It is PostgreSQL's built-in `polygon` (points are longitude, latitude),
+  tested by the SQL function `share_zone_covers`; `ShareZoneGeometry` refuses outlines that
+  touch themselves. Drawn across the 180th meridian it is refused too.
+
+Four rules follow from "never tell the visitor":
+
+- **Conditions never affect validity.** `status`, redeeming and the visitor's session
+  depend on the window and revocation alone, and no DTO a visitor receives mentions a
+  condition (`SharedPositionShapeTests` fails if one starts to).
+- **They are judged in SQL, before the row cap**, so hidden fixes neither leave the
+  database nor use up the visible ones' places.
+- **A `latestOnly` link keeps the last fix that met them** once they stop holding (decision
+  of 2026-12-24). Its pin turns overdue there, with wording that does not claim the tracker
+  went silent.
+- **They fail closed.** An empty device list is refused, and a link whose devices are all
+  gone shows nothing.
+
+> **Upgrading and rolling back.** Apply `AddShareLinkConditions` before starting this
+> version. An older version of the API ignores the conditions and shows **every** fix in the
+> window, so before going back to one, revoke the links that have any.
 
 **Editing a link keeps its secrets**, which is the whole point of editing rather
 than reissuing: the recipient's link and code go on working. Two consequences
@@ -1704,7 +1740,8 @@ forget it.
 - A search sent without a trusted clock is in the event log but counts for neither.
 
 **Who may do what.** Everybody with a grant sees names and presence; managing the list
-needs `CanModifySettings`. Temporary share links carry nothing about Bluetooth. Adding,
+needs `CanModifySettings`. Temporary share links show nothing about Bluetooth; their creator
+can only make them [depend on a device being in the car](#conditions-on-a-share-link). Adding,
 renaming and removing are written to the event log with the name of who did it.
 
 ## Trips and journeys

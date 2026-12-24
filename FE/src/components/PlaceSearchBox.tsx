@@ -1,6 +1,7 @@
 // ============================================================
 // PlaceSearchBox — "find a place" above the place-rule map: type an address or
-// the name of a place, pick a suggestion, and the circle moves there.
+// the name of a place, pick a suggestion, and the circle moves there. Above the
+// share-area map (ShareZonePickerMap) a pick only moves the view.
 //
 // Google Places Autocomplete (New), called directly (AutocompleteSuggestion)
 // rather than through Google's own widget, so it looks like the rest of the

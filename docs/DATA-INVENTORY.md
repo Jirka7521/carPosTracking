@@ -1,6 +1,6 @@
 # Data inventory — every place personal data lives
 
-**carPosTracking**, version `2026-12-22`. Companion to the policy served at `/privacy` and
+**carPosTracking**, version `2026-12-24`. Companion to the policy served at `/privacy` and
 [RECORD-OF-PROCESSING.md](RECORD-OF-PROCESSING.md). This is the engineering-level list:
 every column, file and log line that holds personal data, and what happens to it when a user
 exercises their rights.
@@ -180,6 +180,12 @@ shown to the recipient), `valid_from` / `valid_until` p, `scope` ·, `include_sp
 `include_battery` ·, `revoked_at` p, `created_at` p, and three usage counters —
 `successful_redeems` ·, `last_accessed_at` p, `failed_attempts` ·, `locked_until` ·.
 
+Two optional conditions: `require_bluetooth` · with the devices in
+`share_link_bluetooth_devices` (`share_link_id` p, `bluetooth_device_id` p — whose phone has to
+be in the car), and `zone` **P**, the corners of an area the creator drew, often around home or
+work. Neither is ever sent to the recipient, who is not told that they exist. The devices go with
+the link; the zone is a column of it.
+
 Three columns are **credentials, never personal data to export**: `selector`,
 `verifier_hash` and `passphrase_hash` (the link is `selector.verifier` in the URL; the
 passphrase is the visitor's code). Since the 2026-11 security review **only SHA-256 digests**
@@ -300,7 +306,8 @@ localStorage key is deleted on start-up — a signed-in user's map consent now l
 
 `GET /api/me/export` streams a JSON document with: the profile (including the map consent's
 `mapsConsentVersion` and `mapsConsentGrantedAtUtc`), every access grant held and
-granted, device nicknames, the temporary share links and open invitations this account
+granted, device nicknames, the temporary share links (with their conditions: `onlyWithBluetoothDeviceIds`
+and `onlyInsideZone`, null when unset) and open invitations this account
 created (`invitationsMade`, without any part of the link), metadata for every
 readable device, authored configuration profiles (each with its `scheduleRules`, whoever added
 them: a rule records no author) and revisions, and **the complete position

@@ -44,6 +44,30 @@ public sealed class SharedPositionShapeTests
     }
 
     [Fact]
+    public void TheVisitorIsNeverToldThatALinkHasConditions()
+    {
+        // Naming the zone or the phone would tell a stranger where the car goes and who
+        // drives it; even "a condition is not met" says something about both. An empty
+        // list of fixes has to look the same whatever emptied it.
+        string[] session = [.. PropertyNames(typeof(ShareSessionDto))];
+        string[] view = [.. PropertyNames(typeof(SharedViewDto))];
+
+        Assert.Equal(["IncludeBattery", "IncludeSpeed", "Label", "Scope", "ValidFrom", "ValidUntil"], session);
+        Assert.Equal(["OverdueAfter", "Positions", "Share"], view);
+    }
+
+    /// <summary>The public properties of a record, sorted.</summary>
+    /// <param name="type">The record.</param>
+    /// <returns>Their names.</returns>
+    private static IEnumerable<string> PropertyNames(Type type)
+    {
+        return type
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Select(property => property.Name)
+            .OrderBy(name => name, StringComparer.Ordinal);
+    }
+
+    [Fact]
     public void TheVisitorNeverLearnsTheDeviceIdentity()
     {
         // deviceId is the MQTT topic name, exact-case, and the broker address is

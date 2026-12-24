@@ -87,6 +87,16 @@ public sealed class ShareLinkConfiguration : IEntityTypeConfiguration<ShareLink>
             .HasColumnName("include_battery")
             .HasDefaultValue(false);
 
+        builder.Property(link => link.RequireBluetooth)
+            .HasColumnName("require_bluetooth")
+            .HasDefaultValue(false);
+
+        // PostgreSQL's built-in polygon, tested by the share_zone_covers function. Not
+        // PostGIS: the edges are the straight lines drawn on the map, not great circles.
+        builder.Property(link => link.Zone)
+            .HasColumnName("zone")
+            .HasColumnType("polygon");
+
         builder.Property(link => link.RevokedAt)
             .HasColumnName("revoked_at");
 

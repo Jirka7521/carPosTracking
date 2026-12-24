@@ -317,6 +317,15 @@ public static class ErrorCodes
     /// <summary>A sharing window longer than allowed.</summary>
     public const string WindowTooLong = "windowTooLong";
 
+    /// <summary>A Bluetooth condition with no devices, or with one the tracker does not know.</summary>
+    public const string ShareBluetoothDevicesInvalid = "shareBluetoothDevicesInvalid";
+
+    /// <summary>
+    /// A share zone that is not one simple polygon. Params: <c>min</c> and <c>max</c>
+    /// (number of corners).
+    /// </summary>
+    public const string ShareZoneInvalid = "shareZoneInvalid";
+
     /// <summary>A visitor opened a link its creator revoked.</summary>
     public const string LinkWithdrawn = "linkWithdrawn";
 

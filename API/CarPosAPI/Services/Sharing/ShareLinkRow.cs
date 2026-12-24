@@ -1,4 +1,6 @@
 using CarPosAPI.Data.Entities;
+using CarPosAPI.Dtos;
+using NpgsqlTypes;
 
 namespace CarPosAPI.Services.Sharing;
 
@@ -25,6 +27,9 @@ namespace CarPosAPI.Services.Sharing;
 /// <param name="LastAccessedAt">When it was last opened successfully (UTC), or null.</param>
 /// <param name="FailedAttempts">Consecutive wrong-code attempts since the last success.</param>
 /// <param name="LockedUntil">End of any cooldown (UTC), or null.</param>
+/// <param name="RequireBluetooth">Whether the Bluetooth condition is on.</param>
+/// <param name="BluetoothDevices">The devices of that condition.</param>
+/// <param name="Zone">The area a fix must lie in, or null.</param>
 internal sealed record ShareLinkRow(
     Guid Id,
     string Label,
@@ -38,13 +43,16 @@ internal sealed record ShareLinkRow(
     int SuccessfulRedeems,
     DateTime? LastAccessedAt,
     int FailedAttempts,
-    DateTime? LockedUntil)
+    DateTime? LockedUntil,
+    bool RequireBluetooth,
+    IReadOnlyList<ShareLinkBluetoothDeviceDto> BluetoothDevices,
+    NpgsqlPolygon? Zone)
 {
     /// <summary>
     /// Builds a row from an entity already in memory, for the create path — which
     /// has just written the link and would otherwise re-read it only to project.
     /// </summary>
-    /// <param name="link">The freshly saved link.</param>
+    /// <param name="link">The freshly saved link, its Bluetooth devices loaded.</param>
     /// <returns>The same values in the projected shape.</returns>
     public static ShareLinkRow From(ShareLink link)
     {
@@ -63,6 +71,15 @@ internal sealed record ShareLinkRow(
             link.SuccessfulRedeems,
             link.LastAccessedAt,
             link.FailedAttempts,
-            link.LockedUntil);
+            link.LockedUntil,
+            link.RequireBluetooth,
+            link.BluetoothDevices
+                .OrderBy(choice => choice.BluetoothDevice!.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(choice => new ShareLinkBluetoothDeviceDto(
+                    choice.BluetoothDeviceId,
+                    choice.BluetoothDevice!.Name,
+                    choice.BluetoothDevice.RemovedAt != null))
+                .ToList(),
+            link.Zone);
     }
 }
