@@ -120,7 +120,11 @@ bool BluetoothStack::up(Mode mode) {
   gattInterface_ = ESP_GATT_IF_NONE;
   up_            = true;  // from here on down() has something to undo
 
-  if (!startController() || !startHost() || !waitUntilReady()) {
+  // The last step hands L2CAP its file descriptors. Without it every classic connect
+  // fails inside this chip, unheard, and a search reports "nobody here". Only possible
+  // once L2CAP is ready; its deinit in down() undoes it.
+  if (!startController() || !startHost() || !waitUntilReady() ||
+      !check(esp_bt_l2cap_vfs_register(), "l2cap vfs")) {
     down();
     return false;
   }
