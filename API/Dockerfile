@@ -25,7 +25,7 @@
 # retargeting the csproj and changing both tags here in one commit.
 # ---------------------------------------------------------------------------
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS build
 WORKDIR /src
 
 # Restore first, with only the project files copied. This layer is cached until
@@ -44,7 +44,7 @@ RUN dotnet publish CarPosAPI/CarPosAPI.csproj \
 # ---------------------------------------------------------------------------
 # Runtime image: the ASP.NET runtime only — no SDK, no source, no build tools.
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb AS runtime
 WORKDIR /app
 
 # The aspnet runtime image is Debian *slim*: it ships neither wget nor curl, so
